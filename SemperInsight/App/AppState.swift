@@ -1,0 +1,279 @@
+import SwiftUI
+
+enum SessionState: String {
+    case idle
+    case listening
+    case transcribing
+    case analyzing
+    case streaming
+
+    var statusText: String {
+        switch self {
+        case .idle: "Ready"
+        case .listening: "Listening..."
+        case .transcribing: "Transcribing..."
+        case .analyzing: "Analyzing..."
+        case .streaming: "AI is responding..."
+        }
+    }
+
+    var iconName: String {
+        switch self {
+        case .idle: "mic"
+        case .listening: "mic.fill"
+        case .transcribing: "mic.fill"
+        case .analyzing: "brain.head.profile"
+        case .streaming: "brain.head.profile"
+        }
+    }
+
+    var isActive: Bool {
+        self != .idle
+    }
+}
+
+struct AIResponse: Identifiable {
+    let id = UUID()
+    let topic: String
+    let talkingPoints: [String]
+    let timestamp: Date
+    let rawText: String
+}
+
+struct TranscriptEntry: Identifiable {
+    let id = UUID()
+    let text: String
+    let timestamp: Date
+    let isFinal: Bool
+}
+
+@Observable
+@MainActor
+final class AppState {
+    // Session state
+    var sessionState: SessionState = .idle
+    var currentTranscript: String = ""
+    var accumulatedTranscript: String = ""
+    var transcriptEntries: [TranscriptEntry] = []
+    var aiResponses: [AIResponse] = []
+    var errorMessage: String?
+    var sessionStartTime: Date?
+    var audioLevel: Float = 0.0
+
+    // Streaming state
+    var isStreaming: Bool = false
+    var streamingText: String = ""
+
+    // UI state
+    var isOverlayVisible: Bool = false
+    var activeSessionType: SessionType = .interview
+
+    // Pipeline components
+    private var audioCaptureManager: AudioCaptureManager?
+    private var transcriptionEngine: (any TranscriptionEngine)?
+    private var aiResponseManager: AIResponseManager?
+    private var transcriptionTask: Task<Void, Never>?
+    private var audioLevelTask: Task<Void, Never>?
+
+    let configuration = Configuration.shared
+
+    func startSession() async {
+        guard sessionState == .idle else { return }
+
+        // Verify API key exists
+        guard KeychainHelper.getAPIKey(for: configuration.providerType) != nil else {
+            errorMessage = "No API key configured for \(configuration.providerType.displayName). Please add one in Settings."
+            return
+        }
+
+        errorMessage = nil
+        sessionStartTime = Date()
+        accumulatedTranscript = ""
+        currentTranscript = ""
+        transcriptEntries = []
+        aiResponses = []
+
+        do {
+            // 1. Start audio capture
+            let captureManager = AudioCaptureManager()
+            self.audioCaptureManager = captureManager
+            try await captureManager.startCapture()
+            sessionState = .listening
+
+            // 2. Start transcription
+            let engine = AppleSpeechEngine(
+                language: configuration.speechLanguage,
+                chunkInterval: configuration.transcriptionChunkInterval
+            )
+            self.transcriptionEngine = engine
+            try await engine.startTranscription(bufferManager: captureManager.bufferManager)
+            sessionState = .transcribing
+
+            // 3. Consume transcription results
+            transcriptionTask = Task { [weak self] in
+                guard let self else { return }
+                for await result in engine.transcriptStream {
+                    await self.handleTranscriptionResult(result)
+                }
+            }
+
+            // 4. Monitor audio levels
+            audioLevelTask = Task { [weak self] in
+                guard let self else { return }
+                while !Task.isCancelled {
+                    let level = await captureManager.bufferManager.peakLevel()
+                    await MainActor.run {
+                        self.audioLevel = level
+                    }
+                    try? await Task.sleep(for: .milliseconds(100))
+                }
+            }
+
+            // 5. Start AI response manager
+            let provider = createProvider(for: configuration.providerType)
+
+            // Determine the active session type
+            activeSessionType = configuration.sessionType
+
+            // Resolve the prompt: "auto" means use the session type's default
+            let effectivePromptId = configuration.selectedPromptId == "auto"
+                ? activeSessionType.defaultPromptId
+                : configuration.selectedPromptId
+
+            let promptLibrary = PromptLibrary.shared
+            var systemPrompt = promptLibrary.getPrompt(id: effectivePromptId)?.systemPrompt
+                ?? PromptTemplate.defaultSystemPrompt
+
+            // Inject pre-session context if provided
+            let context = configuration.preSessionContext.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !context.isEmpty {
+                systemPrompt += "\n\n## BACKGROUND CONTEXT (provided by user before session):\n\(context)"
+            }
+
+            let responseManager = AIResponseManager(
+                provider: provider,
+                systemPrompt: systemPrompt,
+                responseInterval: configuration.responseInterval,
+                memoryDepth: configuration.conversationMemoryDepth
+            )
+            self.aiResponseManager = responseManager
+            let currentAccumulatedTranscript = { @MainActor [weak self] () -> String in
+                self?.accumulatedTranscript ?? ""
+            }
+            await responseManager.start(
+                getTranscript: { await currentAccumulatedTranscript() },
+                onResponse: { @Sendable [weak self] (response: AIResponse) in
+                    await MainActor.run {
+                        self?.handleStreamingComplete(response)
+                    }
+                },
+                onStreamingText: { @Sendable [weak self] (text: String) in
+                    await MainActor.run {
+                        self?.handleStreamingText(text)
+                    }
+                },
+                onError: { @Sendable [weak self] (error: Error) in
+                    await MainActor.run {
+                        self?.isStreaming = false
+                        self?.streamingText = ""
+                        self?.sessionState = .transcribing
+                        self?.errorMessage = error.localizedDescription
+                    }
+                }
+            )
+
+            Log.general.info("Session started successfully")
+        } catch {
+            Log.general.error("Failed to start session: \(error.localizedDescription)")
+            errorMessage = "Failed to start: \(error.localizedDescription)"
+            await stopSession()
+        }
+    }
+
+    func stopSession() async {
+        // Stop in reverse order
+        if let responseManager = aiResponseManager {
+            await responseManager.stop()
+            self.aiResponseManager = nil
+        }
+
+        audioLevelTask?.cancel()
+        audioLevelTask = nil
+
+        transcriptionTask?.cancel()
+        transcriptionTask = nil
+
+        if let engine = transcriptionEngine {
+            await engine.stopTranscription()
+            self.transcriptionEngine = nil
+        }
+
+        if let captureManager = audioCaptureManager {
+            try? await captureManager.stopCapture()
+            self.audioCaptureManager = nil
+        }
+
+        audioLevel = 0.0
+        isStreaming = false
+        streamingText = ""
+        sessionState = .idle
+
+        // Auto-save if enabled
+        if configuration.autoSaveSession, !accumulatedTranscript.isEmpty {
+            SessionExporter.autoSave(
+                transcript: accumulatedTranscript,
+                responses: aiResponses,
+                sessionDate: sessionStartTime ?? Date(),
+                directory: configuration.sessionSaveDirectory,
+                sessionType: activeSessionType,
+                preSessionContext: configuration.preSessionContext
+            )
+        }
+
+        Log.general.info("Session stopped")
+    }
+
+    // MARK: - Private
+
+    private func handleTranscriptionResult(_ result: TranscriptionResult) {
+        if result.isFinal {
+            let entry = TranscriptEntry(text: result.text, timestamp: result.timestamp, isFinal: true)
+            transcriptEntries.append(entry)
+            accumulatedTranscript += result.text + " "
+            currentTranscript = ""
+        } else {
+            currentTranscript = result.text
+        }
+    }
+
+    private func handleStreamingText(_ text: String) {
+        if !isStreaming {
+            isStreaming = true
+            sessionState = .streaming
+        }
+        streamingText = text
+    }
+
+    private func handleStreamingComplete(_ response: AIResponse) {
+        isStreaming = false
+        streamingText = ""
+        aiResponses.append(response)
+        sessionState = .transcribing
+    }
+
+    private func createProvider(for type: AIProviderType) -> any AIProvider {
+        let apiKey = KeychainHelper.getAPIKey(for: type) ?? ""
+        let model = configuration.selectedModel
+
+        switch type {
+        case .minimax:
+            return MiniMaxClient(apiKey: apiKey, model: model, temperature: configuration.temperature, maxTokens: configuration.maxTokens)
+        case .openai:
+            return OpenAIClient(apiKey: apiKey, model: model, temperature: configuration.temperature, maxTokens: configuration.maxTokens)
+        case .anthropic:
+            return AnthropicClient(apiKey: apiKey, model: model, temperature: configuration.temperature, maxTokens: configuration.maxTokens)
+        case .gemini:
+            return GeminiClient(apiKey: apiKey, model: model, temperature: configuration.temperature, maxTokens: configuration.maxTokens)
+        }
+    }
+}
