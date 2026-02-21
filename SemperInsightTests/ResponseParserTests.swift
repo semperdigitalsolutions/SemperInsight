@@ -44,8 +44,58 @@ final class ResponseParserTests: XCTestCase {
 
         let result = ResponseParser.parse(input)
 
+        XCTAssertEqual(result.talkingPoints.count, 3)
         XCTAssertFalse(result.topic.contains("**"))
         XCTAssertFalse(result.talkingPoints[0].contains("**"))
+    }
+
+    func testParsesBoldWrappedNumbers() {
+        // This is the format many AI models use — bold around the number AND period
+        let input = """
+        **TOPIC:** Key discussion points
+        **1.** First important point about the project timeline
+        **2.** Second point regarding budget allocation
+        **3.** Third point about team resources
+        **4.** Fourth point on risk mitigation strategies
+        **5.** Fifth point covering stakeholder communication
+        """
+
+        let result = ResponseParser.parse(input)
+
+        XCTAssertEqual(result.topic, "Key discussion points")
+        XCTAssertEqual(result.talkingPoints.count, 5, "Should parse all 5 bold-wrapped numbered points")
+        XCTAssertTrue(result.talkingPoints[0].contains("project timeline"))
+        XCTAssertTrue(result.talkingPoints[4].contains("stakeholder communication"))
+    }
+
+    func testParsesBoldWrappedEntireLines() {
+        // Some models bold the entire line including number
+        let input = """
+        TOPIC: Meeting summary
+        **1. Review Q4 targets and adjust projections**
+        **2. Assign ownership for the new feature rollout**
+        **3. Schedule follow-up sync for next week**
+        """
+
+        let result = ResponseParser.parse(input)
+
+        XCTAssertEqual(result.talkingPoints.count, 3, "Should parse bold-wrapped full lines")
+        XCTAssertTrue(result.talkingPoints[0].contains("Q4 targets"))
+    }
+
+    func testParsesMarkdownHeadingTopic() {
+        // Some models use markdown headings for topic
+        let input = """
+        ### TOPIC: Infrastructure scaling discussion
+        1. Consider horizontal scaling with auto-scaling groups
+        2. Database read replicas for query distribution
+        3. CDN integration for static assets
+        """
+
+        let result = ResponseParser.parse(input)
+
+        XCTAssertEqual(result.topic, "Infrastructure scaling discussion")
+        XCTAssertEqual(result.talkingPoints.count, 3)
     }
 
     func testParsesUnstructuredFallback() {
@@ -57,26 +107,41 @@ final class ResponseParserTests: XCTestCase {
         XCTAssertFalse(result.talkingPoints.isEmpty)
     }
 
-    func testLimitsToFiveTalkingPoints() {
-        let input = """
-        TOPIC: Lots of points
-        1. Point one
-        2. Point two
-        3. Point three
-        4. Point four
-        5. Point five
-        6. Point six
-        7. Point seven
-        """
+    func testLimitsToTenTalkingPoints() {
+        var lines = ["TOPIC: Many points"]
+        for i in 1...15 {
+            lines.append("\(i). Point number \(i)")
+        }
 
-        let result = ResponseParser.parse(input)
+        let result = ResponseParser.parse(lines.joined(separator: "\n"))
 
-        XCTAssertEqual(result.talkingPoints.count, 5)
+        XCTAssertEqual(result.talkingPoints.count, 10, "Should cap at 10 talking points")
     }
 
     func testHandlesEmptyInput() {
         let result = ResponseParser.parse("")
 
         XCTAssertFalse(result.topic.isEmpty) // Should have a fallback topic
+    }
+
+    func testParsesEightItems() {
+        // Reproduces the user's reported issue: "asked to list 8 items but only got Topic + 1."
+        let input = """
+        **TOPIC:** Project Planning Checklist
+        **1.** Define project scope and objectives clearly
+        **2.** Identify key stakeholders and their requirements
+        **3.** Create a detailed timeline with milestones
+        **4.** Allocate budget and resources appropriately
+        **5.** Establish communication channels and meeting cadence
+        **6.** Set up risk management and mitigation plans
+        **7.** Define success metrics and KPIs
+        **8.** Plan for post-launch review and iteration
+        """
+
+        let result = ResponseParser.parse(input)
+
+        XCTAssertEqual(result.topic, "Project Planning Checklist")
+        XCTAssertEqual(result.talkingPoints.count, 8, "All 8 bold-wrapped points should be parsed")
+        XCTAssertTrue(result.talkingPoints[7].contains("post-launch"))
     }
 }

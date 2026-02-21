@@ -11,22 +11,25 @@ struct ResponseParser {
         var talkingPoints: [String] = []
         var collectingPoints = false
 
-        for line in lines {
+        for rawLine in lines {
+            // Strip markdown formatting BEFORE pattern matching so that
+            // bold-wrapped content like "**TOPIC:** ..." or "**1.** point" can be parsed
+            let line = stripMarkdownForParsing(rawLine)
             let uppercased = line.uppercased()
 
             // Look for topic/question markers
             if topic.isEmpty {
-                if uppercased.hasPrefix("TOPIC:") || uppercased.hasPrefix("**TOPIC") {
+                if uppercased.hasPrefix("TOPIC:") || uppercased.hasPrefix("TOPIC :")  {
                     topic = extractContent(from: line, prefix: "TOPIC")
                     collectingPoints = true
                     continue
                 }
-                if uppercased.hasPrefix("QUESTION:") || uppercased.hasPrefix("**QUESTION") {
+                if uppercased.hasPrefix("QUESTION:") || uppercased.hasPrefix("QUESTION :") {
                     topic = extractContent(from: line, prefix: "QUESTION")
                     collectingPoints = true
                     continue
                 }
-                if uppercased.hasPrefix("CURRENT TOPIC:") || uppercased.hasPrefix("**CURRENT TOPIC") {
+                if uppercased.hasPrefix("CURRENT TOPIC:") || uppercased.hasPrefix("CURRENT TOPIC :") {
                     topic = extractContent(from: line, prefix: "CURRENT TOPIC")
                     collectingPoints = true
                     continue
@@ -42,7 +45,9 @@ struct ResponseParser {
 
             // Skip headers like "TALKING POINTS:", "KEY POINTS:", etc.
             if uppercased.hasPrefix("TALKING POINTS") || uppercased.hasPrefix("KEY POINTS") ||
-               uppercased.hasPrefix("SUGGESTED RESPONSE") || uppercased.hasPrefix("KEY INSIGHTS") {
+               uppercased.hasPrefix("SUGGESTED RESPONSE") || uppercased.hasPrefix("KEY INSIGHTS") ||
+               uppercased.hasPrefix("INSIGHTS") || uppercased.hasPrefix("ACTION ITEMS") ||
+               uppercased.hasPrefix("DISCUSSION POINTS") {
                 collectingPoints = true
                 continue
             }
@@ -50,7 +55,7 @@ struct ResponseParser {
             // If we're collecting points and hit a non-empty, non-header line, it might be a continuation
             if collectingPoints && !line.isEmpty && !talkingPoints.isEmpty {
                 // Append to the last talking point if it looks like a continuation
-                if !line.hasPrefix("#") && !line.hasPrefix("*") && !line.hasPrefix("-") {
+                if !line.hasPrefix("#") && !line.hasPrefix("-") {
                     talkingPoints[talkingPoints.count - 1] += " " + line
                 }
             }
@@ -78,6 +83,20 @@ struct ResponseParser {
 
     // MARK: - Private Helpers
 
+    /// Strip markdown formatting from a line so pattern matching works on the plain text.
+    /// Handles: **bold**, __underline__, ### headings, leading/trailing markers
+    private static func stripMarkdownForParsing(_ line: String) -> String {
+        var result = line
+        // Remove bold and italic markers
+        result = result.replacingOccurrences(of: "**", with: "")
+        result = result.replacingOccurrences(of: "__", with: "")
+        // Remove leading heading markers (## , ### , etc.)
+        while result.hasPrefix("#") {
+            result = String(result.dropFirst())
+        }
+        return result.trimmingCharacters(in: .whitespaces)
+    }
+
     private static func extractContent(from line: String, prefix: String) -> String {
         // Remove the prefix (case-insensitive), colons, bold markers
         var content = line
@@ -92,10 +111,11 @@ struct ResponseParser {
         let trimmed = line.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return nil }
 
-        // Numbered: "1.", "1)", "1:"
-        let numberedPattern = /^(\d+)[.):\-]\s+(.+)/
+        // Numbered: "1.", "1)", "1:", "1-", "1 ." etc.
+        let numberedPattern = /^(\d+)[.):\-]\s*(.+)/
         if let match = trimmed.firstMatch(of: numberedPattern) {
-            return String(match.2).trimmingCharacters(in: .whitespaces)
+            let content = String(match.2).trimmingCharacters(in: .whitespaces)
+            return content.isEmpty ? nil : content
         }
 
         // Bulleted: "- ", "* ", "• "
