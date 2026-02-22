@@ -1,14 +1,23 @@
 @preconcurrency import AVFoundation
 @preconcurrency import ScreenCaptureKit
 
+/// Thread-safe wrapper for types that are safe to send across isolation boundaries
+/// but aren't formally marked Sendable (e.g. CMSampleBuffer).
+struct UncheckedSendableBox<T>: @unchecked Sendable {
+    let value: T
+    init(_ value: T) { self.value = value }
+}
+
 /// Bridge class for SCStreamOutput since actors cannot conform to @objc protocols
 private class AudioStreamDelegate: NSObject, SCStreamOutput, SCStreamDelegate {
-    let onAudioBuffer: @Sendable (CMSampleBuffer) -> Void
-    let onError: @Sendable (Error) -> Void
+    // nonisolated(unsafe) silences the Sendable warning for CMSampleBuffer which is
+    // thread-safe in practice but not formally marked Sendable by Apple.
+    nonisolated(unsafe) let onAudioBuffer: (CMSampleBuffer) -> Void
+    nonisolated(unsafe) let onError: (Error) -> Void
 
     init(
-        onAudioBuffer: @escaping @Sendable (CMSampleBuffer) -> Void,
-        onError: @escaping @Sendable (Error) -> Void
+        onAudioBuffer: @escaping (CMSampleBuffer) -> Void,
+        onError: @escaping (Error) -> Void
     ) {
         self.onAudioBuffer = onAudioBuffer
         self.onError = onError
@@ -93,16 +102,13 @@ actor AudioCaptureManager {
         let delegate = AudioStreamDelegate(
             onAudioBuffer: { [weak self] sampleBuffer in
                 guard let self else { return }
-                Task {
-                    await self.handleAudioBuffer(sampleBuffer)
-                }
+                let wrapped = UncheckedSendableBox(sampleBuffer)
+                Task { await self.handleAudioBuffer(wrapped.value) }
             },
             onError: { [weak self] error in
                 guard let self else { return }
                 Log.audio.error("Stream error: \(error.localizedDescription)")
-                Task {
-                    await self.handleStreamError(error)
-                }
+                Task { await self.handleStreamError(error) }
             }
         )
         self.streamDelegate = delegate
@@ -143,6 +149,7 @@ actor AudioCaptureManager {
 
     private func handleAudioBuffer(_ sampleBuffer: CMSampleBuffer) {
         guard let pcmBuffer = sampleBuffer.toAVAudioPCMBuffer() else {
+            Log.audio.debug("Failed to convert CMSampleBuffer to AVAudioPCMBuffer — buffer dropped")
             return
         }
         Task {
@@ -186,21 +193,40 @@ extension CMSampleBuffer {
     func toAVAudioPCMBuffer() -> AVAudioPCMBuffer? {
         guard let formatDescription = formatDescription,
               let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(formatDescription) else {
+            Log.audio.debug("toAVAudioPCMBuffer: no format description or ASBD")
             return nil
         }
 
-        guard let avFormat = AVAudioFormat(streamDescription: asbd) else {
+        // Force non-interleaved format — SCStream delivers interleaved Float32,
+        // but AVAudioPCMBuffer.floatChannelData is nil for interleaved buffers,
+        // which causes the memcpy to silently produce an all-zeros (silent) buffer.
+        let sampleRate = asbd.pointee.mSampleRate
+        let channelCount = asbd.pointee.mChannelsPerFrame
+        let isFloat = (asbd.pointee.mFormatFlags & kAudioFormatFlagIsFloat) != 0
+
+        guard let avFormat = AVAudioFormat(
+            commonFormat: isFloat ? .pcmFormatFloat32 : .pcmFormatInt16,
+            sampleRate: sampleRate,
+            channels: channelCount,
+            interleaved: false  // Force non-interleaved so floatChannelData works
+        ) else {
+            Log.audio.debug("toAVAudioPCMBuffer: failed to create AVAudioFormat (rate=\(sampleRate), ch=\(channelCount))")
             return nil
         }
 
         guard let blockBuffer = CMSampleBufferGetDataBuffer(self) else {
+            Log.audio.debug("toAVAudioPCMBuffer: no data buffer in CMSampleBuffer")
             return nil
         }
 
         let frameCount = CMSampleBufferGetNumSamples(self)
-        guard frameCount > 0 else { return nil }
+        guard frameCount > 0 else {
+            Log.audio.debug("toAVAudioPCMBuffer: zero frames")
+            return nil
+        }
 
         guard let pcmBuffer = AVAudioPCMBuffer(pcmFormat: avFormat, frameCapacity: AVAudioFrameCount(frameCount)) else {
+            Log.audio.debug("toAVAudioPCMBuffer: failed to create AVAudioPCMBuffer")
             return nil
         }
 
@@ -211,17 +237,43 @@ extension CMSampleBuffer {
         let status = CMBlockBufferGetDataPointer(blockBuffer, atOffset: 0, lengthAtOffsetOut: nil, totalLengthOut: &totalLength, dataPointerOut: &dataPointer)
 
         guard status == kCMBlockBufferNoErr, let srcData = dataPointer else {
+            Log.audio.debug("toAVAudioPCMBuffer: CMBlockBufferGetDataPointer failed (status=\(status))")
             return nil
         }
 
-        if let floatData = pcmBuffer.floatChannelData {
-            // Float32 format
-            let byteCount = min(totalLength, frameCount * Int(avFormat.streamDescription.pointee.mBytesPerFrame))
-            memcpy(floatData[0], srcData, byteCount)
+        // Copy raw audio bytes into the non-interleaved PCM buffer.
+        // For mono (channelCount == 1), interleaved and non-interleaved are identical.
+        // For stereo, we deinterleave the source data into separate channel buffers.
+        if isFloat, let floatData = pcmBuffer.floatChannelData {
+            if channelCount == 1 {
+                let byteCount = min(totalLength, frameCount * MemoryLayout<Float>.size)
+                memcpy(floatData[0], srcData, byteCount)
+            } else {
+                // Deinterleave: source is [L0,R0,L1,R1,...] → separate [L0,L1,...] and [R0,R1,...]
+                srcData.withMemoryRebound(to: Float.self, capacity: frameCount * Int(channelCount)) { srcFloats in
+                    for frame in 0..<frameCount {
+                        for ch in 0..<Int(channelCount) {
+                            floatData[ch][frame] = srcFloats[frame * Int(channelCount) + ch]
+                        }
+                    }
+                }
+            }
         } else if let int16Data = pcmBuffer.int16ChannelData {
-            // Int16 format
-            let byteCount = min(totalLength, frameCount * Int(avFormat.streamDescription.pointee.mBytesPerFrame))
-            memcpy(int16Data[0], srcData, byteCount)
+            if channelCount == 1 {
+                let byteCount = min(totalLength, frameCount * MemoryLayout<Int16>.size)
+                memcpy(int16Data[0], srcData, byteCount)
+            } else {
+                srcData.withMemoryRebound(to: Int16.self, capacity: frameCount * Int(channelCount)) { srcInt16s in
+                    for frame in 0..<frameCount {
+                        for ch in 0..<Int(channelCount) {
+                            int16Data[ch][frame] = srcInt16s[frame * Int(channelCount) + ch]
+                        }
+                    }
+                }
+            }
+        } else {
+            Log.audio.debug("toAVAudioPCMBuffer: no channel data available (format mismatch)")
+            return nil
         }
 
         return pcmBuffer

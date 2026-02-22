@@ -98,13 +98,19 @@ struct OpenAIClient: AIProvider {
                     }
 
                     for try await sseEvent in SSEParser.events(from: bytes) {
-                        guard let jsonData = sseEvent.data.data(using: .utf8),
-                              let chunk = try? JSONDecoder().decode(OpenAIStreamChunk.self, from: jsonData),
-                              let content = chunk.choices.first?.delta.content,
-                              !content.isEmpty else {
+                        guard let jsonData = sseEvent.data.data(using: .utf8) else { continue }
+
+                        let chunk: OpenAIStreamChunk
+                        do {
+                            chunk = try JSONDecoder().decode(OpenAIStreamChunk.self, from: jsonData)
+                        } catch {
+                            Log.ai.warning("OpenAI SSE: failed to decode chunk: \(error.localizedDescription) — raw: \(sseEvent.data.prefix(200))")
                             continue
                         }
-                        continuation.yield(AIStreamEvent(token: content))
+
+                        if let content = chunk.choices.first?.delta.content, !content.isEmpty {
+                            continuation.yield(AIStreamEvent(token: content))
+                        }
                     }
 
                     continuation.finish()

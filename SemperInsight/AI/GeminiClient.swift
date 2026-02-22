@@ -139,13 +139,19 @@ struct GeminiClient: AIProvider {
                     }
 
                     for try await sseEvent in SSEParser.events(from: bytes) {
-                        guard let jsonData = sseEvent.data.data(using: .utf8),
-                              let chunk = try? JSONDecoder().decode(GeminiResponse.self, from: jsonData),
-                              let text = chunk.candidates?.first?.content.parts.first?.text,
-                              !text.isEmpty else {
+                        guard let jsonData = sseEvent.data.data(using: .utf8) else { continue }
+
+                        let chunk: GeminiResponse
+                        do {
+                            chunk = try JSONDecoder().decode(GeminiResponse.self, from: jsonData)
+                        } catch {
+                            Log.ai.warning("Gemini SSE: failed to decode chunk: \(error.localizedDescription) — raw: \(sseEvent.data.prefix(200))")
                             continue
                         }
-                        continuation.yield(AIStreamEvent(token: text))
+
+                        if let text = chunk.candidates?.first?.content.parts.first?.text, !text.isEmpty {
+                            continuation.yield(AIStreamEvent(token: text))
+                        }
                     }
 
                     continuation.finish()

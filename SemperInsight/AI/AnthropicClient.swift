@@ -116,14 +116,19 @@ struct AnthropicClient: AIProvider {
                     for try await sseEvent in SSEParser.events(from: bytes) {
                         // Only process content_block_delta events
                         guard sseEvent.event == "content_block_delta" else { continue }
+                        guard let jsonData = sseEvent.data.data(using: .utf8) else { continue }
 
-                        guard let jsonData = sseEvent.data.data(using: .utf8),
-                              let parsed = try? JSONDecoder().decode(AnthropicStreamDelta.self, from: jsonData),
-                              let text = parsed.delta?.text,
-                              !text.isEmpty else {
+                        let parsed: AnthropicStreamDelta
+                        do {
+                            parsed = try JSONDecoder().decode(AnthropicStreamDelta.self, from: jsonData)
+                        } catch {
+                            Log.ai.warning("Anthropic SSE: failed to decode chunk: \(error.localizedDescription) — raw: \(sseEvent.data.prefix(200))")
                             continue
                         }
-                        continuation.yield(AIStreamEvent(token: text))
+
+                        if let text = parsed.delta?.text, !text.isEmpty {
+                            continuation.yield(AIStreamEvent(token: text))
+                        }
                     }
 
                     continuation.finish()

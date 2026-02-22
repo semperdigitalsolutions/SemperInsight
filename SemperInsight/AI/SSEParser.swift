@@ -34,6 +34,13 @@ struct SSEParser: Sendable {
 
                             // OpenAI/MiniMax termination signal
                             if dataContent == "[DONE]" {
+                                // Flush any pending event that wasn't followed by a blank line
+                                if !currentData.isEmpty {
+                                    continuation.yield(SSEEvent(
+                                        event: currentEvent,
+                                        data: currentData
+                                    ))
+                                }
                                 continuation.finish()
                                 return
                             }
@@ -52,7 +59,13 @@ struct SSEParser: Sendable {
                         }
                         // Lines starting with ":" are SSE comments — ignore
                     }
-                    // Stream ended naturally
+                    // Stream ended naturally — flush any remaining data
+                    if !currentData.isEmpty {
+                        continuation.yield(SSEEvent(
+                            event: currentEvent,
+                            data: currentData
+                        ))
+                    }
                     continuation.finish()
                 } catch {
                     continuation.finish(throwing: error)

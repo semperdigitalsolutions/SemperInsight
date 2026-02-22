@@ -67,7 +67,7 @@ actor AudioBufferManager {
     }
 
     private func mergeBuffers(_ buffers: [AVAudioPCMBuffer]) -> AVAudioPCMBuffer? {
-        guard let first = buffers.first, let format = buffers.first?.format else {
+        guard let format = buffers.first?.format else {
             return nil
         }
 

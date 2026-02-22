@@ -54,4 +54,27 @@ final class ConversationMemoryTests: XCTestCase {
         let messages = await memory.buildMessages(currentTranscript: "Test")
         XCTAssertEqual(messages.first?.content, "New prompt")
     }
+
+    func testContextBudgetDropsOldestTurns() async {
+        // Set a very tight token budget: 100 tokens ≈ 400 characters
+        let memory = ConversationMemory(systemPrompt: "Sys", maxTurns: 10, maxContextTokens: 100)
+
+        // Each turn is ~200 chars user + ~200 chars assistant ≈ 100 tokens
+        let longText = String(repeating: "word ", count: 40) // 200 chars
+        await memory.addTurn(userMessage: longText, assistantResponse: longText)
+        await memory.addTurn(userMessage: longText, assistantResponse: longText)
+        await memory.addTurn(userMessage: longText, assistantResponse: longText)
+
+        let messages = await memory.buildMessages(currentTranscript: "Current question")
+
+        // With a 100-token budget, system prompt (~1 token) + current (~4 tokens) leaves ~95 tokens.
+        // Each turn is ~100 tokens, so at most 0-1 turns should fit.
+        // Messages should be: system + (0 or 1 turn) + current
+        XCTAssertTrue(messages.count <= 4, "Expected at most 4 messages (system + 1 turn + current), got \(messages.count)")
+
+        // System prompt is always first
+        XCTAssertEqual(messages.first?.content, "Sys")
+        // Current transcript is always last
+        XCTAssertEqual(messages.last?.content, "Current question")
+    }
 }

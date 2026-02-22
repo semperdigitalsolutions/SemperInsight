@@ -85,8 +85,11 @@ final class AppleSpeechEngine: TranscriptionEngine, @unchecked Sendable {
 
         // Get the latest audio chunk
         guard let audioBuffer = await bufferManager.getChunk(duration: chunkInterval) else {
+            Log.transcription.debug("No audio buffer available for speech recognition chunk")
             return
         }
+
+        Log.transcription.debug("Processing audio chunk: \(audioBuffer.frameLength) frames, format: \(audioBuffer.format.sampleRate)Hz \(audioBuffer.format.channelCount)ch interleaved=\(audioBuffer.format.isInterleaved)")
 
         // Cancel any in-flight recognition
         cancelCurrentRecognition()
@@ -94,6 +97,8 @@ final class AppleSpeechEngine: TranscriptionEngine, @unchecked Sendable {
         // Create a new recognition request
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
+        request.taskHint = .dictation              // Optimizes for natural speech (better word boundaries)
+        request.addsPunctuation = true             // Adds punctuation which improves readability
 
         if speechRecognizer.supportsOnDeviceRecognition {
             request.requiresOnDeviceRecognition = true
@@ -108,6 +113,8 @@ final class AppleSpeechEngine: TranscriptionEngine, @unchecked Sendable {
             if let result {
                 let text = result.bestTranscription.formattedString
                 guard !text.isEmpty else { return }
+
+                Log.transcription.info("Speech recognized (isFinal=\(result.isFinal)): \(text.prefix(80))...")
 
                 let transcriptionResult = TranscriptionResult(
                     text: text,
