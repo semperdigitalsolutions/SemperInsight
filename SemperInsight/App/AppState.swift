@@ -155,8 +155,17 @@ final class AppState {
             var systemPrompt = promptLibrary.getPrompt(id: effectivePromptId)?.systemPrompt
                 ?? PromptTemplate.defaultSystemPrompt
 
-            // Preamble: transcript quality and topic focus instructions
-            systemPrompt += "\n\nIMPORTANT INSTRUCTIONS:\n1. The transcript is from real-time speech recognition and may contain errors such as missing spaces between words (e.g. \"reactand\" instead of \"react and\"), homophones, or garbled text. Interpret the speaker's intent rather than taking the text literally.\n2. Focus ONLY on the LATEST topic or question in the current transcript. Do NOT revisit or summarize previous topics from conversation history — those have already been addressed. Each response should cover only what is new."
+            // Preamble: transcript quality, topic focus, and question-detection instructions
+            systemPrompt += """
+
+            IMPORTANT INSTRUCTIONS:
+            1. The transcript is from real-time speech recognition and may contain errors such as missing spaces between words (e.g. "reactand" instead of "react and"), homophones, or garbled text. Interpret the speaker's intent rather than taking the text literally.
+            2. Focus ONLY on the LATEST topic or question in the current transcript. Do NOT revisit or summarize previous topics from conversation history — those have already been addressed. Each response should cover only what is new.
+            3. If a [DETECTED QUESTION: ...] marker is present, focus your response EXCLUSIVELY on that question. This is the highest-priority signal.
+            4. Start your response with a QUESTION: line containing a clean, concise version of the detected question. Then provide TOPIC: and numbered talking points as usual.
+            5. If the speaker repeats or rephrases a previous question (e.g. "So you want to know about X?"), treat it as confirmation of the original question, NOT as a new question. Do not create a separate response for repeat-backs.
+            6. If the speaker begins answering the question in the transcript, tailor your coaching to reinforce their good points and fill gaps they're missing.
+            """
 
             // Inject pre-session context if provided
             let context = configuration.preSessionContext.trimmingCharacters(in: .whitespacesAndNewlines)
