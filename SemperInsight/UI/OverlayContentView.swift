@@ -398,7 +398,7 @@ struct MyAnswersPanel: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 8) {
-                        if appState.answerTranscripts.isEmpty && appState.currentTranscript.isEmpty && appState.transcriptEntries.isEmpty {
+                        if appState.transcriptEntries.isEmpty && appState.currentTranscript.isEmpty {
                             Text("Your spoken responses will appear here...")
                                 .font(.system(size: 11))
                                 .foregroundStyle(.white.opacity(0.3))
@@ -406,44 +406,21 @@ struct MyAnswersPanel: View {
                                 .frame(maxWidth: .infinity)
                         }
 
-                        // Show answer text for each question (in order)
-                        ForEach(appState.detectedQuestions) { question in
-                            if let answerText = appState.answerTranscripts[question.id],
-                               !answerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                                AnswerBubble(
-                                    questionText: question.displayText,
-                                    answerText: answerText,
-                                    isActive: question.id == appState.activeQuestionId
-                                )
-                                .id("answer-\(question.id)")
-                            }
+                        // Always show all spoken text — this IS the user's answers
+                        ForEach(appState.transcriptEntries) { entry in
+                            TranscriptBubble(entry: entry)
                         }
 
-                        // In-progress transcript (partial, not yet finalized)
-                        if !appState.currentTranscript.isEmpty, appState.activeQuestionId != nil {
-                            AnswerBubble(
-                                questionText: nil,
-                                answerText: appState.currentTranscript,
-                                isActive: true
+                        // In-progress partial transcript (not yet finalized)
+                        if !appState.currentTranscript.isEmpty {
+                            TranscriptBubble(
+                                entry: TranscriptEntry(
+                                    text: appState.currentTranscript,
+                                    timestamp: Date(),
+                                    isFinal: false
+                                )
                             )
                             .opacity(0.5)
-                        }
-
-                        // Fallback: show raw transcript if no questions detected yet
-                        if appState.detectedQuestions.isEmpty {
-                            ForEach(appState.transcriptEntries) { entry in
-                                TranscriptBubble(entry: entry)
-                            }
-                            if !appState.currentTranscript.isEmpty {
-                                TranscriptBubble(
-                                    entry: TranscriptEntry(
-                                        text: appState.currentTranscript,
-                                        timestamp: Date(),
-                                        isFinal: false
-                                    )
-                                )
-                                .opacity(0.5)
-                            }
                         }
 
                         Color.clear
@@ -453,7 +430,7 @@ struct MyAnswersPanel: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                 }
-                .onChange(of: appState.answerTranscripts.count) {
+                .onChange(of: appState.transcriptEntries.count) {
                     withAnimation(.easeOut(duration: 0.3)) {
                         proxy.scrollTo("answers-bottom", anchor: .bottom)
                     }

@@ -75,4 +75,27 @@ final class QuestionDetectorTests: XCTestCase {
         let result = detector.analyze("I know what the best approach is for this kind of problem")
         XCTAssertFalse(result.isQuestion)
     }
+
+    func testDoesNotFlagFirstPersonAnswerPatterns() {
+        // Answers starting with interrogative words + first-person subject
+        // are statements, not questions — this is the most common false positive
+        let detector = QuestionDetector()
+
+        let answers = [
+            "What I would do is use Redux for global state management",
+            "How I approach testing is by writing unit tests first",
+            "What we decided to do was migrate to TypeScript",
+            "How we handled that was by adding a retry mechanism",
+            "Where I have used this before is in my previous role",
+            "What my approach would be is to start with the data model",
+            "Why I chose React over Vue was for the ecosystem",
+            "When I first started learning Swift it was challenging",
+            "How our team dealt with that was through code reviews",
+        ]
+
+        for text in answers {
+            let result = detector.analyze(text)
+            XCTAssertFalse(result.isQuestion, "Should NOT detect as question: '\(text)'")
+        }
+    }
 }

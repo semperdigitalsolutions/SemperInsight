@@ -21,6 +21,14 @@ struct QuestionDetector {
         "talk about ", "share ", "elaborate ",
     ]
 
+    /// Anti-patterns: interrogative opener + first-person subject = answer, not question.
+    /// e.g. "What I would do is..." or "How we handled that..."
+    private let firstPersonSubjects: [String] = [
+        "i ", "i'm ", "i've ", "i'd ", "i'll ",
+        "we ", "we're ", "we've ", "we'd ", "we'll ",
+        "my ", "our ",
+    ]
+
     func analyze(_ text: String) -> QuestionAnalysis {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -37,6 +45,11 @@ struct QuestionDetector {
         let lowered = trimmed.lowercased()
         for opener in interrogativeOpeners {
             if lowered.hasPrefix(opener) {
+                // Anti-pattern: interrogative + first-person subject = answer, not question
+                let afterOpener = String(lowered.dropFirst(opener.count))
+                if firstPersonSubjects.contains(where: { afterOpener.hasPrefix($0) }) {
+                    return QuestionAnalysis(isQuestion: false, questionText: nil, confidence: 0)
+                }
                 return QuestionAnalysis(isQuestion: true, questionText: trimmed, confidence: 0.8)
             }
         }
