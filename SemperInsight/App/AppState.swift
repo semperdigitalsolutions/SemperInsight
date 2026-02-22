@@ -69,6 +69,13 @@ final class AppState {
     var isOverlayVisible: Bool = false
     var activeSessionType: SessionType = .interview
 
+    // Question detection state
+    var detectedQuestions: [DetectedQuestion] = []
+    var activeQuestionId: UUID?
+    var answerTranscripts: [UUID: String] = [:]
+
+    private let questionDetector = QuestionDetector()
+
     // Pipeline components
     private var audioCaptureManager: AudioCaptureManager?
     private var transcriptionEngine: (any TranscriptionEngine)?
@@ -93,6 +100,9 @@ final class AppState {
         currentTranscript = ""
         transcriptEntries = []
         aiResponses = []
+        detectedQuestions = []
+        activeQuestionId = nil
+        answerTranscripts = [:]
 
         do {
             // 1. Start audio capture
@@ -245,8 +255,38 @@ final class AppState {
             transcriptEntries.append(entry)
             accumulatedTranscript += result.text + " "
             currentTranscript = ""
+
+            // Run question detection on finalized text
+            let analysis = questionDetector.analyze(result.text)
+            if analysis.isQuestion, let questionText = analysis.questionText {
+                handleDetectedQuestion(questionText)
+            } else if let activeId = activeQuestionId {
+                // Not a question — accumulate as answer text for the active question
+                answerTranscripts[activeId, default: ""] += result.text + " "
+            }
         } else {
             currentTranscript = result.text
+        }
+    }
+
+    private func handleDetectedQuestion(_ questionText: String) {
+        // Mark previous active question as answered
+        if let previousId = activeQuestionId,
+           let index = detectedQuestions.firstIndex(where: { $0.id == previousId }) {
+            detectedQuestions[index].status = .answered
+        }
+
+        // Create and append the new question
+        var question = DetectedQuestion(rawText: questionText)
+        question.status = .answering
+        detectedQuestions.append(question)
+        activeQuestionId = question.id
+
+        Log.ai.info("Question detected: \"\(questionText.prefix(80))...\"")
+
+        // Trigger immediate AI analysis with question context
+        Task {
+            await aiResponseManager?.triggerNow(questionContext: questionText)
         }
     }
 
@@ -263,6 +303,13 @@ final class AppState {
         streamingText = ""
         aiResponses.append(response)
         sessionState = .transcribing
+
+        // If the AI returned a refined question, update the detected question
+        if let refined = response.refinedQuestion, let activeId = activeQuestionId,
+           let index = detectedQuestions.firstIndex(where: { $0.id == activeId }) {
+            detectedQuestions[index].refinedText = refined
+            detectedQuestions[index].status = .aiConfirmed
+        }
     }
 
     private func createProvider(for type: AIProviderType) -> any AIProvider {
