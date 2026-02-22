@@ -1,5 +1,16 @@
 import Foundation
 
+enum AIResponseError: LocalizedError {
+    case emptyResponse
+
+    var errorDescription: String? {
+        switch self {
+        case .emptyResponse:
+            "AI returned an empty response. Retrying..."
+        }
+    }
+}
+
 actor AIResponseManager {
     private let provider: any AIProvider
     private let memory: ConversationMemory
@@ -54,9 +65,15 @@ actor AIResponseManager {
         Log.ai.info("AI Response Manager stopped")
     }
 
-    /// Trigger an immediate AI analysis of the current transcript
-    func triggerNow() async {
+    /// Trigger an immediate AI analysis of the current transcript.
+    /// If a detected question is provided, it is prepended to the user message
+    /// so the AI knows exactly what to focus on.
+    private var pendingQuestionContext: String?
+
+    func triggerNow(questionContext: String? = nil) async {
+        pendingQuestionContext = questionContext
         await processTranscript()
+        pendingQuestionContext = nil
     }
 
     // MARK: - Private
@@ -77,20 +94,47 @@ actor AIResponseManager {
         guard !isProcessing else { return } // Skip if already streaming
         guard let getTranscript, let onResponse, let onStreamingText, let onError else { return }
 
-        let transcript = await getTranscript()
+        let fullTranscript = await getTranscript()
 
         // Skip if empty or unchanged
-        guard !transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              transcript != lastTranscript else {
+        guard !fullTranscript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              fullTranscript != lastTranscript else {
             return
         }
 
-        lastTranscript = transcript
         isProcessing = true
         defer { isProcessing = false }
 
+        // Extract only the NEW transcript since the last AI response.
+        // This prevents topic blending — each AI call focuses on the latest segment,
+        // while conversation memory preserves prior topic context in separate turns.
+        let newTranscript: String
+        if lastTranscript.isEmpty {
+            newTranscript = fullTranscript
+        } else if fullTranscript.hasPrefix(lastTranscript) {
+            newTranscript = String(fullTranscript.dropFirst(lastTranscript.count))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        } else {
+            // Transcript was reset or diverged — use the full thing
+            newTranscript = fullTranscript
+        }
+
+        guard !newTranscript.isEmpty else { return }
+
+        // If a question was detected, prepend it so the AI focuses on it
+        let userMessage: String
+        if let questionContext = pendingQuestionContext {
+            userMessage = "[DETECTED QUESTION: \(questionContext)]\n\nTranscript:\n\(newTranscript)"
+        } else {
+            userMessage = newTranscript
+        }
+
+        Log.ai.info("Processing transcript delta (\(newTranscript.count) chars, total \(fullTranscript.count)): \"\(newTranscript.prefix(100))...\"")
+
         do {
-            let messages = await memory.buildMessages(currentTranscript: transcript)
+            let messages = await memory.buildMessages(currentTranscript: userMessage)
+            let historyCount = await memory.turnCount()
+            Log.ai.info("Sending \(messages.count) messages to AI provider (\(historyCount) history turns)")
 
             // Signal streaming has started
             await onStreamingText("")
@@ -102,11 +146,21 @@ actor AIResponseManager {
                 await onStreamingText(fullText)
             }
 
+            // Only commit lastTranscript AFTER a successful non-empty response.
+            // If the AI returns empty, we reset UI and allow retry on the next timer tick.
+            guard !fullText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                Log.ai.warning("AI returned empty response — resetting streaming state, will retry on next interval")
+                await onError(AIResponseError.emptyResponse)
+                return
+            }
+
+            lastTranscript = fullTranscript
+
             // Parse the complete response into structured format
             let aiResponse = ResponseParser.parse(fullText)
 
-            // Store in conversation memory
-            await memory.addTurn(userMessage: transcript, assistantResponse: fullText)
+            // Store only the new segment in conversation memory (not the full accumulated transcript)
+            await memory.addTurn(userMessage: userMessage, assistantResponse: fullText)
 
             // Deliver parsed response to UI
             await onResponse(aiResponse)
