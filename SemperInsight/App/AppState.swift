@@ -38,6 +38,7 @@ struct AIResponse: Identifiable {
     let talkingPoints: [String]
     let timestamp: Date
     let rawText: String
+    let refinedQuestion: String?
 }
 
 struct TranscriptEntry: Identifiable {
@@ -113,7 +114,7 @@ final class AppState {
             transcriptionTask = Task { [weak self] in
                 guard let self else { return }
                 for await result in engine.transcriptStream {
-                    await self.handleTranscriptionResult(result)
+                    self.handleTranscriptionResult(result)
                 }
             }
 
@@ -144,6 +145,9 @@ final class AppState {
             var systemPrompt = promptLibrary.getPrompt(id: effectivePromptId)?.systemPrompt
                 ?? PromptTemplate.defaultSystemPrompt
 
+            // Preamble: transcript quality and topic focus instructions
+            systemPrompt += "\n\nIMPORTANT INSTRUCTIONS:\n1. The transcript is from real-time speech recognition and may contain errors such as missing spaces between words (e.g. \"reactand\" instead of \"react and\"), homophones, or garbled text. Interpret the speaker's intent rather than taking the text literally.\n2. Focus ONLY on the LATEST topic or question in the current transcript. Do NOT revisit or summarize previous topics from conversation history — those have already been addressed. Each response should cover only what is new."
+
             // Inject pre-session context if provided
             let context = configuration.preSessionContext.trimmingCharacters(in: .whitespacesAndNewlines)
             if !context.isEmpty {
@@ -161,7 +165,7 @@ final class AppState {
                 self?.accumulatedTranscript ?? ""
             }
             await responseManager.start(
-                getTranscript: { await currentAccumulatedTranscript() },
+                getTranscript: { @MainActor in currentAccumulatedTranscript() },
                 onResponse: { @Sendable [weak self] (response: AIResponse) in
                     await MainActor.run {
                         self?.handleStreamingComplete(response)

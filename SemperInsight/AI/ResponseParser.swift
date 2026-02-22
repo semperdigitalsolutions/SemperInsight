@@ -8,6 +8,7 @@ struct ResponseParser {
             .map { String($0).trimmingCharacters(in: .whitespaces) }
 
         var topic = ""
+        var refinedQuestion: String?
         var talkingPoints: [String] = []
         var collectingPoints = false
 
@@ -17,15 +18,18 @@ struct ResponseParser {
             let line = stripMarkdownForParsing(rawLine)
             let uppercased = line.uppercased()
 
-            // Look for topic/question markers
+            // Look for question marker (always parse, even if topic is set)
+            if refinedQuestion == nil &&
+               (uppercased.hasPrefix("QUESTION:") || uppercased.hasPrefix("QUESTION :")) {
+                refinedQuestion = extractContent(from: line, prefix: "QUESTION")
+                collectingPoints = true
+                continue
+            }
+
+            // Look for topic markers
             if topic.isEmpty {
                 if uppercased.hasPrefix("TOPIC:") || uppercased.hasPrefix("TOPIC :")  {
                     topic = extractContent(from: line, prefix: "TOPIC")
-                    collectingPoints = true
-                    continue
-                }
-                if uppercased.hasPrefix("QUESTION:") || uppercased.hasPrefix("QUESTION :") {
-                    topic = extractContent(from: line, prefix: "QUESTION")
                     collectingPoints = true
                     continue
                 }
@@ -67,7 +71,7 @@ struct ResponseParser {
         }
 
         if topic.isEmpty {
-            topic = "Discussion Point"
+            topic = refinedQuestion ?? "Discussion Point"
         }
 
         // Limit to 10 points
@@ -77,7 +81,8 @@ struct ResponseParser {
             topic: cleanMarkdown(topic),
             talkingPoints: limitedPoints.map { cleanMarkdown($0) },
             timestamp: Date(),
-            rawText: rawText
+            rawText: rawText,
+            refinedQuestion: refinedQuestion.map { cleanMarkdown($0) }
         )
     }
 
@@ -140,7 +145,8 @@ struct ResponseParser {
             topic: cleanMarkdown(topic),
             talkingPoints: points.isEmpty ? [cleanMarkdown(rawText)] : points.map { cleanMarkdown($0) },
             timestamp: Date(),
-            rawText: rawText
+            rawText: rawText,
+            refinedQuestion: nil
         )
     }
 

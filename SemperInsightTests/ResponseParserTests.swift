@@ -144,4 +144,47 @@ final class ResponseParserTests: XCTestCase {
         XCTAssertEqual(result.talkingPoints.count, 8, "All 8 bold-wrapped points should be parsed")
         XCTAssertTrue(result.talkingPoints[7].contains("post-launch"))
     }
+
+    func testParsesQuestionLine() {
+        let input = """
+        QUESTION: Where would you use useMemo in React?
+        TOPIC: React useMemo hook usage
+        1. Use useMemo to cache expensive calculations derived from props or state.
+        2. Wrap computations that filter or sort large arrays.
+        3. Avoid overusing — premature memoization hurts readability.
+        """
+
+        let result = ResponseParser.parse(input)
+
+        XCTAssertEqual(result.refinedQuestion, "Where would you use useMemo in React?")
+        XCTAssertEqual(result.topic, "React useMemo hook usage")
+        XCTAssertEqual(result.talkingPoints.count, 3)
+    }
+
+    func testParsesResponseWithoutQuestionLine() {
+        let input = """
+        TOPIC: General discussion
+        1. First point
+        2. Second point
+        """
+
+        let result = ResponseParser.parse(input)
+
+        XCTAssertNil(result.refinedQuestion)
+        XCTAssertEqual(result.topic, "General discussion")
+    }
+
+    func testQuestionLineUsedAsTopicFallback() {
+        // When there's a QUESTION: but no TOPIC: line, QUESTION becomes the topic
+        let input = """
+        QUESTION: What is React?
+        1. React is a JavaScript library for building UIs.
+        2. It uses a virtual DOM for efficient rendering.
+        """
+
+        let result = ResponseParser.parse(input)
+
+        XCTAssertEqual(result.refinedQuestion, "What is React?")
+        XCTAssertEqual(result.topic, "What is React?")
+    }
 }
