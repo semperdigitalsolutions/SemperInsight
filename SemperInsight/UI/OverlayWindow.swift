@@ -32,7 +32,8 @@ class OverlayPanel: NSPanel {
         sharingType = .none
 
         // Set default size and position
-        setContentSize(NSSize(width: 480, height: 600))
+        setContentSize(NSSize(width: 1100, height: 600))
+        minSize = NSSize(width: 900, height: 400)
         center()
 
         // Enable window corner radius
@@ -65,7 +66,7 @@ class OverlayWindowController {
     func showOverlay(with content: some View) {
         if panel == nil {
             panel = OverlayPanel(
-                contentRect: NSRect(x: 0, y: 0, width: 480, height: 600),
+                contentRect: NSRect(x: 0, y: 0, width: 1100, height: 600),
                 styleMask: [],
                 backing: .buffered,
                 defer: false
