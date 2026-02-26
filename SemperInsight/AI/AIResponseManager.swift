@@ -68,12 +68,8 @@ actor AIResponseManager {
     /// Trigger an immediate AI analysis of the current transcript.
     /// If a detected question is provided, it is prepended to the user message
     /// so the AI knows exactly what to focus on.
-    private var pendingQuestionContext: String?
-
     func triggerNow(questionContext: String? = nil) async {
-        pendingQuestionContext = questionContext
-        await processTranscript()
-        pendingQuestionContext = nil
+        await processTranscript(questionContext: questionContext)
     }
 
     // MARK: - Private
@@ -86,11 +82,11 @@ actor AIResponseManager {
                 break // Task was cancelled
             }
             guard !Task.isCancelled else { break }
-            await processTranscript()
+            await processTranscript(questionContext: nil)
         }
     }
 
-    private func processTranscript() async {
+    private func processTranscript(questionContext: String? = nil) async {
         guard !isProcessing else { return } // Skip if already streaming
         guard let getTranscript, let onResponse, let onStreamingText, let onError else { return }
 
@@ -123,7 +119,7 @@ actor AIResponseManager {
 
         // If a question was detected, prepend it so the AI focuses on it
         let userMessage: String
-        if let questionContext = pendingQuestionContext {
+        if let questionContext = questionContext {
             userMessage = "[DETECTED QUESTION: \(questionContext)]\n\nTranscript:\n\(newTranscript)"
         } else {
             userMessage = newTranscript
@@ -136,15 +132,26 @@ actor AIResponseManager {
             let historyCount = await memory.turnCount()
             Log.ai.info("Sending \(messages.count) messages to AI provider (\(historyCount) history turns)")
 
-            // Signal streaming has started
+            // Signal streaming has started.
+            // onStreamingText is fire-and-forget (no MainActor blocking),
+            // but we still throttle to avoid flooding the MainActor with Tasks.
             await onStreamingText("")
 
-            // Stream tokens and accumulate full response
             var fullText = ""
+            var lastUIUpdate = ContinuousClock.now
+
             for try await event in provider.streamMessage(messages: messages) {
                 fullText += event.token
-                await onStreamingText(fullText)
+
+                let now = ContinuousClock.now
+                if now - lastUIUpdate >= .milliseconds(150) {
+                    await onStreamingText(fullText)
+                    lastUIUpdate = now
+                }
             }
+
+            // Final flush — ensure the UI shows the complete text
+            await onStreamingText(fullText)
 
             // Only commit lastTranscript AFTER a successful non-empty response.
             // If the AI returns empty, we reset UI and allow retry on the next timer tick.

@@ -65,18 +65,19 @@ class OverlayWindowController {
 
     func showOverlay(with content: some View) {
         if panel == nil {
-            panel = OverlayPanel(
+            let newPanel = OverlayPanel(
                 contentRect: NSRect(x: 0, y: 0, width: 1100, height: 600),
                 styleMask: [],
                 backing: .buffered,
                 defer: false
             )
+            // Create hosting view once — reuse on subsequent shows so
+            // the SwiftUI observation tracking stays connected.
+            newPanel.contentView = NSHostingView(rootView: content)
+            panel = newPanel
         }
 
         guard let panel else { return }
-
-        let hostingView = NSHostingView(rootView: content)
-        panel.contentView = hostingView
         panel.orderFrontRegardless()
 
         Log.ui.info("Overlay window shown")

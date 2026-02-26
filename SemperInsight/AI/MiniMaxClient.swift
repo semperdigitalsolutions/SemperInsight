@@ -52,7 +52,8 @@ struct MiniMaxClient: AIProvider {
             }
         }
 
-        guard let content = response.choices?.first?.message.content else {
+        let msg = response.choices?.first?.message
+        guard let content = Self.firstNonEmpty(msg?.content, msg?.reasoning_content) else {
             throw AIProviderError.invalidResponse(details: "No content in MiniMax response")
         }
 
@@ -119,36 +120,48 @@ struct MiniMaxClient: AIProvider {
                             Log.ai.info("MiniMax SSE first event: \(sseEvent.data.prefix(300))")
                         }
 
-                        // Decode the stream chunk — log failures instead of silently dropping
-                        let chunk: MiniMaxStreamChunk
+                        // Decode the stream chunk — log failures with detail and fall back to regex extraction
+                        let chunk: MiniMaxStreamChunk?
                         do {
                             chunk = try JSONDecoder().decode(MiniMaxStreamChunk.self, from: jsonData)
-                        } catch {
-                            Log.ai.warning("MiniMax SSE: failed to decode chunk #\(eventCount): \(error.localizedDescription) — raw: \(sseEvent.data.prefix(200))")
-                            continue
-                        }
-
-                        // Check for MiniMax in-band errors
-                        if let baseResp = chunk.base_resp, baseResp.status_code != 0 {
-                            Log.ai.error("MiniMax in-band error: code=\(baseResp.status_code) msg=\(baseResp.status_msg ?? "nil")")
-                            switch baseResp.status_code {
-                            case 2049: throw AIProviderError.invalidAPIKey
-                            case 1004: throw AIProviderError.rateLimited(retryAfter: nil)
-                            case 1008: throw AIProviderError.insufficientBalance
-                            default:
-                                throw AIProviderError.serverError(
-                                    statusCode: baseResp.status_code,
-                                    message: baseResp.status_msg ?? "Unknown MiniMax error"
-                                )
+                        } catch let decodingError {
+                            Log.ai.warning("MiniMax SSE: failed to decode chunk #\(eventCount): \(decodingError) — raw: \(sseEvent.data.prefix(500))")
+                            // Fallback: try to extract content via regex when JSON decode fails
+                            // (e.g. MiniMax reasoning models may produce JSON with unescaped chars)
+                            let token = Self.extractContentFallback(from: sseEvent.data)
+                            if let token, !token.isEmpty {
+                                tokenCount += 1
+                                continuation.yield(AIStreamEvent(token: token))
                             }
+                            chunk = nil
                         }
 
-                        // MiniMax may return content in `delta` (streaming) or `message` (single-chunk)
-                        let content = chunk.choices?.first?.delta?.content
-                            ?? chunk.choices?.first?.message?.content
-                        if let content, !content.isEmpty {
-                            tokenCount += 1
-                            continuation.yield(AIStreamEvent(token: content))
+                        if let chunk {
+                            // Check for MiniMax in-band errors
+                            if let baseResp = chunk.base_resp, baseResp.status_code != 0 {
+                                Log.ai.error("MiniMax in-band error: code=\(baseResp.status_code) msg=\(baseResp.status_msg ?? "nil")")
+                                switch baseResp.status_code {
+                                case 2049: throw AIProviderError.invalidAPIKey
+                                case 1004: throw AIProviderError.rateLimited(retryAfter: nil)
+                                case 1008: throw AIProviderError.insufficientBalance
+                                default:
+                                    throw AIProviderError.serverError(
+                                        statusCode: baseResp.status_code,
+                                        message: baseResp.status_msg ?? "Unknown MiniMax error"
+                                    )
+                                }
+                            }
+
+                            // MiniMax may return content in `delta` (streaming) or `message` (single-chunk).
+                            // M2.5-highspeed reasoning models send `reasoning_content` first (thinking tokens)
+                            // then `content` (the actual answer). We only stream `content` — reasoning is internal.
+                            let delta = chunk.choices?.first?.delta
+                            let message = chunk.choices?.first?.message
+                            let content = Self.firstNonEmpty(delta?.content, message?.content)
+                            if let content {
+                                tokenCount += 1
+                                continuation.yield(AIStreamEvent(token: content))
+                            }
                         }
                     }
 
@@ -161,6 +174,43 @@ struct MiniMaxClient: AIProvider {
         }
     }
 
+    /// Returns the first non-nil, non-empty string from the candidates.
+    private static func firstNonEmpty(_ candidates: String?...) -> String? {
+        for candidate in candidates {
+            if let c = candidate, !c.isEmpty { return c }
+        }
+        return nil
+    }
+
+    /// Fallback content extraction when JSONDecoder fails (e.g. unescaped chars in reasoning JSON).
+    /// Extracts the `"content":"<value>"` field via simple pattern matching.
+    /// Only extracts `content`, not `reasoning_content` (which is internal model thinking).
+    private static func extractContentFallback(from raw: String) -> String? {
+        for key in ["content"] {
+            let pattern = "\"\(key)\":\"" // e.g. "reasoning_content":"
+            guard let startRange = raw.range(of: pattern) else { continue }
+            let afterKey = raw[startRange.upperBound...]
+            // Find the closing quote that isn't escaped
+            var result = ""
+            var escaped = false
+            for char in afterKey {
+                if escaped {
+                    result.append(char)
+                    escaped = false
+                } else if char == "\\" {
+                    escaped = true
+                    result.append(char)
+                } else if char == "\"" {
+                    break
+                } else {
+                    result.append(char)
+                }
+            }
+            if !result.isEmpty { return result }
+        }
+        return nil
+    }
+
     func validateAPIKey() async throws -> Bool {
         let testMessages = [
             ChatMessage(role: .user, content: "Hello")
@@ -169,23 +219,6 @@ struct MiniMaxClient: AIProvider {
         return true
     }
 
-    private func performRequest(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard let httpResponse = response as? HTTPURLResponse else {
-                throw AIProviderError.invalidResponse(details: "Non-HTTP response")
-            }
-            // Note: MiniMax returns 200 even for errors, so we only check for non-200 HTTP codes
-            if httpResponse.statusCode != 200 {
-                throw AIProviderError.serverError(statusCode: httpResponse.statusCode, message: "HTTP \(httpResponse.statusCode)")
-            }
-            return (data, httpResponse)
-        } catch let error as AIProviderError {
-            throw error
-        } catch {
-            throw AIProviderError.networkError(underlying: error)
-        }
-    }
 }
 
 // MARK: - Request/Response Types
@@ -210,7 +243,13 @@ private struct MiniMaxResponse: Decodable {
 }
 
 private struct MiniMaxChoice: Decodable {
-    let message: MiniMaxMessage
+    let message: MiniMaxResponseMessage
+}
+
+private struct MiniMaxResponseMessage: Decodable {
+    let role: String?
+    let content: String?
+    let reasoning_content: String?
 }
 
 private struct MiniMaxUsage: Decodable {
@@ -244,4 +283,5 @@ private struct MiniMaxStreamChoice: Decodable {
 
 private struct MiniMaxDelta: Decodable {
     let content: String?
+    let reasoning_content: String?
 }

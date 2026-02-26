@@ -2,7 +2,6 @@ import SwiftUI
 import ScreenCaptureKit
 
 struct OnboardingView: View {
-    @Bindable var appState: AppState
     let onComplete: () -> Void
 
     @State private var currentStep = 0
@@ -222,13 +221,7 @@ struct OnboardingView: View {
         validationStatus = .validating
         try? KeychainHelper.saveAPIKey(apiKey, for: selectedProvider)
 
-        let provider: any AIProvider
-        switch selectedProvider {
-        case .minimax: provider = MiniMaxClient(apiKey: apiKey)
-        case .openai: provider = OpenAIClient(apiKey: apiKey)
-        case .anthropic: provider = AnthropicClient(apiKey: apiKey)
-        case .gemini: provider = GeminiClient(apiKey: apiKey)
-        }
+        let provider = AIProviderFactory.makeProvider(type: selectedProvider, apiKey: apiKey)
 
         do {
             _ = try await provider.validateAPIKey()

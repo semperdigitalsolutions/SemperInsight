@@ -45,7 +45,18 @@ struct SSEParser: Sendable {
                                 return
                             }
 
-                            currentData = dataContent
+                            if currentData.isEmpty {
+                                currentData = dataContent
+                            } else if currentData.hasPrefix("{") && dataContent.hasPrefix("{") {
+                                // Two JSON objects in consecutive data: lines (e.g. MiniMax streaming).
+                                // Flush the first as its own event, then start accumulating the next.
+                                continuation.yield(SSEEvent(event: currentEvent, data: currentData))
+                                currentEvent = nil
+                                currentData = dataContent
+                            } else {
+                                // Multi-line data per SSE spec — concatenate with newline
+                                currentData += "\n" + dataContent
+                            }
                         } else if line.isEmpty {
                             // Empty line = end of SSE event
                             if !currentData.isEmpty {

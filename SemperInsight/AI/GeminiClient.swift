@@ -128,7 +128,15 @@ struct GeminiClient: AIProvider {
                     switch httpResponse.statusCode {
                     case 200: break
                     case 400:
-                        throw AIProviderError.invalidAPIKey
+                        var errorBody = ""
+                        for try await line in bytes.lines {
+                            errorBody += line
+                            if errorBody.count > 500 { break }
+                        }
+                        if errorBody.contains("API_KEY") {
+                            throw AIProviderError.invalidAPIKey
+                        }
+                        throw AIProviderError.serverError(statusCode: 400, message: errorBody.isEmpty ? "Bad request" : errorBody)
                     case 429:
                         throw AIProviderError.rateLimited(retryAfter: nil)
                     default:
@@ -170,19 +178,6 @@ struct GeminiClient: AIProvider {
         return true
     }
 
-    private func performRequest(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard let httpResponse = response as? HTTPURLResponse else {
-                throw AIProviderError.invalidResponse(details: "Non-HTTP response")
-            }
-            return (data, httpResponse)
-        } catch let error as AIProviderError {
-            throw error
-        } catch {
-            throw AIProviderError.networkError(underlying: error)
-        }
-    }
 }
 
 // MARK: - Request/Response Types

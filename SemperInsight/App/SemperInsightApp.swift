@@ -82,9 +82,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window.title = "Welcome to Semper Insight"
         window.center()
 
-        let appState = AppState()
         window.contentView = NSHostingView(
-            rootView: OnboardingView(appState: appState) { [weak self] in
+            rootView: OnboardingView { [weak self] in
                 self?.onboardingWindow?.close()
                 self?.onboardingWindow = nil
             }

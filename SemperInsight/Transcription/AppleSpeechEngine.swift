@@ -6,21 +6,26 @@ final class AppleSpeechEngine: TranscriptionEngine, @unchecked Sendable {
     private let continuation: AsyncStream<TranscriptionResult>.Continuation
 
     private let speechRecognizer: SFSpeechRecognizer
-    private let chunkInterval: TimeInterval
     private var recognitionRequest: SFSpeechAudioBufferRecognitionRequest?
     private var recognitionTask: SFSpeechRecognitionTask?
-    private var bufferManager: AudioBufferManager?
-    private var chunkTimer: Task<Void, Never>?
+    private var feedTask: Task<Void, Never>?
     private var isRunning = false
+    /// Tracks the last partial text so we can emit it as final when a session ends
+    /// without Apple producing an isFinal=true result.
+    private var lastPartialText: String?
 
-    init(language: String = "en-US", chunkInterval: TimeInterval = 5.0) {
+    init(language: String = "en-US") {
         let locale = Locale(identifier: language)
         guard let recognizer = SFSpeechRecognizer(locale: locale)
             ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US")) else {
             fatalError("No speech recognizer available for locale \(language) or en-US fallback")
         }
         self.speechRecognizer = recognizer
-        self.chunkInterval = chunkInterval
+
+        // Use a background queue for recognition callbacks to avoid competing
+        // with the MainActor. By default, SFSpeechRecognizer dispatches callbacks
+        // on the main queue, which adds significant contention.
+        recognizer.queue = OperationQueue()
 
         var cont: AsyncStream<TranscriptionResult>.Continuation!
         self.transcriptStream = AsyncStream { continuation in
@@ -30,8 +35,6 @@ final class AppleSpeechEngine: TranscriptionEngine, @unchecked Sendable {
     }
 
     func startTranscription(bufferManager: AudioBufferManager) async throws {
-        self.bufferManager = bufferManager
-
         // Check authorization
         let authStatus = await withCheckedContinuation { continuation in
             SFSpeechRecognizer.requestAuthorization { status in
@@ -53,25 +56,28 @@ final class AppleSpeechEngine: TranscriptionEngine, @unchecked Sendable {
         }
 
         isRunning = true
+        startRecognitionSession()
 
-        // Start the chunk timer — processes audio every chunkInterval seconds
-        chunkTimer = Task { [weak self] in
-            guard let self else { return }
-            while !Task.isCancelled && self.isRunning {
-                try? await Task.sleep(for: .seconds(self.chunkInterval))
-                guard !Task.isCancelled && self.isRunning else { break }
-                await self.processNextChunk()
+        // Continuously feed audio buffers from the capture pipeline to the
+        // active recognition request. When a recognition session restarts
+        // (e.g., Apple's ~60s timeout), the new request is assigned to
+        // self.recognitionRequest and subsequent buffers flow into it automatically.
+        feedTask = Task { [weak self] in
+            for await buffer in bufferManager.bufferStream {
+                guard let self, self.isRunning, !Task.isCancelled else { break }
+                self.recognitionRequest?.append(buffer)
             }
         }
 
-        Log.transcription.info("Apple Speech engine started (language: \(self.speechRecognizer.locale.identifier), chunk interval: \(self.chunkInterval)s)")
+        Log.transcription.info("Apple Speech engine started (language: \(self.speechRecognizer.locale.identifier), continuous mode)")
     }
 
     func stopTranscription() async {
         isRunning = false
-        chunkTimer?.cancel()
-        chunkTimer = nil
+        feedTask?.cancel()
+        feedTask = nil
 
+        recognitionRequest?.endAudio()
         cancelCurrentRecognition()
 
         continuation.finish()
@@ -80,25 +86,11 @@ final class AppleSpeechEngine: TranscriptionEngine, @unchecked Sendable {
 
     // MARK: - Private
 
-    private func processNextChunk() async {
-        guard let bufferManager else { return }
-
-        // Get the latest audio chunk
-        guard let audioBuffer = await bufferManager.getChunk(duration: chunkInterval) else {
-            Log.transcription.debug("No audio buffer available for speech recognition chunk")
-            return
-        }
-
-        Log.transcription.debug("Processing audio chunk: \(audioBuffer.frameLength) frames, format: \(audioBuffer.format.sampleRate)Hz \(audioBuffer.format.channelCount)ch interleaved=\(audioBuffer.format.isInterleaved)")
-
-        // Cancel any in-flight recognition
-        cancelCurrentRecognition()
-
-        // Create a new recognition request
+    private func startRecognitionSession() {
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.shouldReportPartialResults = true
-        request.taskHint = .dictation              // Optimizes for natural speech (better word boundaries)
-        request.addsPunctuation = true             // Adds punctuation which improves readability
+        request.taskHint = .dictation
+        request.addsPunctuation = true
 
         if speechRecognizer.supportsOnDeviceRecognition {
             request.requiresOnDeviceRecognition = true
@@ -106,7 +98,6 @@ final class AppleSpeechEngine: TranscriptionEngine, @unchecked Sendable {
 
         self.recognitionRequest = request
 
-        // Start recognition task
         recognitionTask = speechRecognizer.recognitionTask(with: request) { [weak self] result, error in
             guard let self else { return }
 
@@ -116,24 +107,50 @@ final class AppleSpeechEngine: TranscriptionEngine, @unchecked Sendable {
 
                 Log.transcription.info("Speech recognized (isFinal=\(result.isFinal)): \(text.prefix(80))...")
 
-                let transcriptionResult = TranscriptionResult(
+                if !result.isFinal {
+                    self.lastPartialText = text
+                }
+
+                self.continuation.yield(TranscriptionResult(
                     text: text,
                     isFinal: result.isFinal,
                     confidence: result.bestTranscription.segments.last?.confidence ?? 0.0,
                     timestamp: Date()
-                )
-
-                self.continuation.yield(transcriptionResult)
+                ))
             }
 
             if let error {
-                Log.transcription.error("Recognition error: \(error.localizedDescription)")
+                Log.transcription.error("Recognition session ended: \(error.localizedDescription)")
+
+                // Emit the last partial text as a final result before restarting.
+                // Continuous recognition rarely produces isFinal=true on its own —
+                // it only fires when the session ends. This ensures the text from
+                // the ending session gets committed to the accumulated transcript.
+                if let text = self.lastPartialText {
+                    Log.transcription.info("Committing partial text as final on session end (\(text.count) chars)")
+                    self.continuation.yield(TranscriptionResult(
+                        text: text,
+                        isFinal: true,
+                        confidence: 0.5,
+                        timestamp: Date()
+                    ))
+                    self.lastPartialText = nil
+                }
+
+                // Auto-restart if the engine is still running. This handles
+                // Apple's on-device session timeout (~60s) and transient errors.
+                guard self.isRunning else { return }
+                Task { [weak self] in
+                    // Small delay to avoid tight restart loop on persistent errors
+                    try? await Task.sleep(for: .milliseconds(300))
+                    guard let self, self.isRunning else { return }
+                    Log.transcription.info("Restarting recognition session...")
+                    self.startRecognitionSession()
+                }
             }
         }
 
-        // Feed the audio buffer to the recognition request
-        request.append(audioBuffer)
-        request.endAudio()
+        Log.transcription.debug("Recognition session started")
     }
 
     private func cancelCurrentRecognition() {

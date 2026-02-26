@@ -1,53 +1,5 @@
 import SwiftUI
 
-enum SessionState: String {
-    case idle
-    case listening
-    case transcribing
-    case analyzing
-    case streaming
-
-    var statusText: String {
-        switch self {
-        case .idle: "Ready"
-        case .listening: "Listening..."
-        case .transcribing: "Transcribing..."
-        case .analyzing: "Analyzing..."
-        case .streaming: "AI is responding..."
-        }
-    }
-
-    var iconName: String {
-        switch self {
-        case .idle: "mic"
-        case .listening: "mic.fill"
-        case .transcribing: "mic.fill"
-        case .analyzing: "brain.head.profile"
-        case .streaming: "brain.head.profile"
-        }
-    }
-
-    var isActive: Bool {
-        self != .idle
-    }
-}
-
-struct AIResponse: Identifiable {
-    let id = UUID()
-    let topic: String
-    let talkingPoints: [String]
-    let timestamp: Date
-    let rawText: String
-    let refinedQuestion: String?
-}
-
-struct TranscriptEntry: Identifiable {
-    let id = UUID()
-    let text: String
-    let timestamp: Date
-    let isFinal: Bool
-}
-
 @Observable
 @MainActor
 final class AppState {
@@ -83,6 +35,10 @@ final class AppState {
     private var transcriptionTask: Task<Void, Never>?
     private var audioLevelTask: Task<Void, Never>?
 
+    // Question debounce: delays AI trigger so the full question context accumulates
+    private var questionDebounceTask: Task<Void, Never>?
+    private var pendingQuestionContext: String?
+
     let configuration = Configuration.shared
 
     func startSession() async {
@@ -103,6 +59,9 @@ final class AppState {
         detectedQuestions = []
         activeQuestionId = nil
         answerTranscripts = [:]
+        questionDebounceTask?.cancel()
+        questionDebounceTask = nil
+        pendingQuestionContext = nil
 
         do {
             // 1. Start audio capture
@@ -113,30 +72,42 @@ final class AppState {
 
             // 2. Start transcription
             let engine = AppleSpeechEngine(
-                language: configuration.speechLanguage,
-                chunkInterval: configuration.transcriptionChunkInterval
+                language: configuration.speechLanguage
             )
             self.transcriptionEngine = engine
             try await engine.startTranscription(bufferManager: captureManager.bufferManager)
             sessionState = .transcribing
 
             // 3. Consume transcription results
-            transcriptionTask = Task { [weak self] in
-                guard let self else { return }
+            // Use Task.detached so the for-await suspension/resumption happens
+            // on a background thread, not the MainActor. Only hop to MainActor
+            // for the actual state mutation.
+            transcriptionTask = Task.detached { [weak self] in
                 for await result in engine.transcriptStream {
-                    self.handleTranscriptionResult(result)
+                    await MainActor.run { [weak self] in
+                        self?.handleTranscriptionResult(result)
+                    }
                 }
             }
 
             // 4. Monitor audio levels
-            audioLevelTask = Task { [weak self] in
-                guard let self else { return }
+            // Use Task.detached to avoid inheriting MainActor isolation —
+            // otherwise every suspension/resumption in this loop goes through
+            // the MainActor serial queue, adding ~12 jobs/sec of contention.
+            audioLevelTask = Task.detached { [weak self] in
+                var previousLevel: Float = 0
                 while !Task.isCancelled {
                     let level = await captureManager.bufferManager.peakLevel()
-                    await MainActor.run {
-                        self.audioLevel = level
+                    // Only dispatch to MainActor when the level actually changed
+                    // visibly, avoiding unnecessary SwiftUI render cycles.
+                    if abs(previousLevel - level) > 0.02 {
+                        previousLevel = level
+                        // Fire-and-forget: don't block this loop waiting for MainActor.
+                        Task { @MainActor [weak self] in
+                            self?.audioLevel = level
+                        }
                     }
-                    try? await Task.sleep(for: .milliseconds(100))
+                    try? await Task.sleep(for: .milliseconds(250))
                 }
             }
 
@@ -145,33 +116,7 @@ final class AppState {
 
             // Determine the active session type
             activeSessionType = configuration.sessionType
-
-            // Resolve the prompt: "auto" means use the session type's default
-            let effectivePromptId = configuration.selectedPromptId == "auto"
-                ? activeSessionType.defaultPromptId
-                : configuration.selectedPromptId
-
-            let promptLibrary = PromptLibrary.shared
-            var systemPrompt = promptLibrary.getPrompt(id: effectivePromptId)?.systemPrompt
-                ?? PromptTemplate.defaultSystemPrompt
-
-            // Preamble: transcript quality, topic focus, and question-detection instructions
-            systemPrompt += """
-
-            IMPORTANT INSTRUCTIONS:
-            1. The transcript is from real-time speech recognition and may contain errors such as missing spaces between words (e.g. "reactand" instead of "react and"), homophones, or garbled text. Interpret the speaker's intent rather than taking the text literally.
-            2. Focus ONLY on the LATEST topic or question in the current transcript. Do NOT revisit or summarize previous topics from conversation history — those have already been addressed. Each response should cover only what is new.
-            3. If a [DETECTED QUESTION: ...] marker is present, focus your response EXCLUSIVELY on that question. This is the highest-priority signal.
-            4. Start your response with a QUESTION: line containing a clean, concise version of the detected question. Then provide TOPIC: and numbered talking points as usual.
-            5. If the speaker repeats or rephrases a previous question (e.g. "So you want to know about X?"), treat it as confirmation of the original question, NOT as a new question. Do not create a separate response for repeat-backs.
-            6. If the speaker begins answering the question in the transcript, tailor your coaching to reinforce their good points and fill gaps they're missing.
-            """
-
-            // Inject pre-session context if provided
-            let context = configuration.preSessionContext.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !context.isEmpty {
-                systemPrompt += "\n\n## BACKGROUND CONTEXT (provided by user before session):\n\(context)"
-            }
+            let systemPrompt = buildSystemPrompt(for: activeSessionType)
 
             let responseManager = AIResponseManager(
                 provider: provider,
@@ -180,23 +125,29 @@ final class AppState {
                 memoryDepth: configuration.conversationMemoryDepth
             )
             self.aiResponseManager = responseManager
-            let currentAccumulatedTranscript = { @MainActor [weak self] () -> String in
-                self?.accumulatedTranscript ?? ""
+            let getFullTranscript = { @MainActor [weak self] () -> String in
+                let accumulated = self?.accumulatedTranscript ?? ""
+                let current = self?.currentTranscript ?? ""
+                return (accumulated + current)
             }
             await responseManager.start(
-                getTranscript: { @MainActor in currentAccumulatedTranscript() },
+                getTranscript: { @MainActor in getFullTranscript() },
                 onResponse: { @Sendable [weak self] (response: AIResponse) in
                     await MainActor.run {
                         self?.handleStreamingComplete(response)
                     }
                 },
                 onStreamingText: { @Sendable [weak self] (text: String) in
-                    await MainActor.run {
+                    // Fire-and-forget: streaming text is overwritten with each
+                    // update, so the latest value always wins. Don't block the
+                    // AI actor waiting for MainActor — that creates back-pressure
+                    // that starves the MainActor after ~1 minute.
+                    Task { @MainActor [weak self] in
                         self?.handleStreamingText(text)
                     }
                 },
                 onError: { @Sendable [weak self] (error: Error) in
-                    await MainActor.run {
+                    Task { @MainActor [weak self] in
                         self?.isStreaming = false
                         self?.streamingText = ""
                         self?.sessionState = .transcribing
@@ -214,6 +165,10 @@ final class AppState {
     }
 
     func stopSession() async {
+        questionDebounceTask?.cancel()
+        questionDebounceTask = nil
+        pendingQuestionContext = nil
+
         // Stop in reverse order
         if let responseManager = aiResponseManager {
             await responseManager.stop()
@@ -269,6 +224,11 @@ final class AppState {
             let analysis = questionDetector.analyze(result.text)
             if analysis.isQuestion, let questionText = analysis.questionText {
                 handleDetectedQuestion(questionText)
+            } else if pendingQuestionContext != nil {
+                // Speech continues during the debounce window — reset the timer
+                // so we wait for a full pause before triggering the AI.
+                // The transcript keeps accumulating, giving the AI fuller context.
+                scheduleQuestionAITrigger()
             } else if let activeId = activeQuestionId {
                 // Not a question — accumulate as answer text for the active question
                 answerTranscripts[activeId, default: ""] += result.text + " "
@@ -285,17 +245,31 @@ final class AppState {
             detectedQuestions[index].status = .answered
         }
 
-        // Create and append the new question
+        // Create and append the new question (visible in UI immediately)
         var question = DetectedQuestion(rawText: questionText)
         question.status = .answering
         detectedQuestions.append(question)
         activeQuestionId = question.id
+        pendingQuestionContext = questionText
 
         Log.ai.info("Question detected: \"\(questionText.prefix(80))...\"")
 
-        // Trigger immediate AI analysis with question context
-        Task {
-            await aiResponseManager?.triggerNow(questionContext: questionText)
+        // Debounce: wait for the speaker to finish before triggering AI.
+        // The transcript keeps accumulating during this window, so the AI
+        // will see the complete context (not just the first fragment).
+        scheduleQuestionAITrigger()
+    }
+
+    private func scheduleQuestionAITrigger() {
+        questionDebounceTask?.cancel()
+        questionDebounceTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled, let self else { return }
+            guard let questionContext = self.pendingQuestionContext else { return }
+            self.questionDebounceTask = nil
+            self.pendingQuestionContext = nil
+            Log.ai.info("Question debounce complete, triggering AI for: \"\(questionContext.prefix(80))...\"")
+            await self.aiResponseManager?.triggerNow(questionContext: questionContext)
         }
     }
 
@@ -323,17 +297,40 @@ final class AppState {
 
     private func createProvider(for type: AIProviderType) -> any AIProvider {
         let apiKey = KeychainHelper.getAPIKey(for: type) ?? ""
-        let model = configuration.selectedModel
+        return AIProviderFactory.makeProvider(
+            type: type,
+            apiKey: apiKey,
+            model: configuration.selectedModel,
+            temperature: configuration.temperature,
+            maxTokens: configuration.maxTokens
+        )
+    }
 
-        switch type {
-        case .minimax:
-            return MiniMaxClient(apiKey: apiKey, model: model, temperature: configuration.temperature, maxTokens: configuration.maxTokens)
-        case .openai:
-            return OpenAIClient(apiKey: apiKey, model: model, temperature: configuration.temperature, maxTokens: configuration.maxTokens)
-        case .anthropic:
-            return AnthropicClient(apiKey: apiKey, model: model, temperature: configuration.temperature, maxTokens: configuration.maxTokens)
-        case .gemini:
-            return GeminiClient(apiKey: apiKey, model: model, temperature: configuration.temperature, maxTokens: configuration.maxTokens)
+    private func buildSystemPrompt(for sessionType: SessionType) -> String {
+        let effectivePromptId = configuration.selectedPromptId == "auto"
+            ? sessionType.defaultPromptId
+            : configuration.selectedPromptId
+
+        let promptLibrary = PromptLibrary.shared
+        var systemPrompt = promptLibrary.getPrompt(id: effectivePromptId)?.systemPrompt
+            ?? PromptTemplate.defaultSystemPrompt
+
+        systemPrompt += """
+
+        IMPORTANT INSTRUCTIONS:
+        1. The transcript is from real-time speech recognition and may contain errors such as missing spaces between words (e.g. "reactand" instead of "react and"), homophones, or garbled text. Interpret the speaker's intent rather than taking the text literally.
+        2. Focus ONLY on the LATEST topic or question in the current transcript. Do NOT revisit or summarize previous topics from conversation history — those have already been addressed. Each response should cover only what is new.
+        3. If a [DETECTED QUESTION: ...] marker is present, focus your response EXCLUSIVELY on that question. This is the highest-priority signal.
+        4. Start your response with a QUESTION: line containing a clean, concise version of the detected question. Then provide TOPIC: and numbered talking points as usual.
+        5. If the speaker repeats or rephrases a previous question (e.g. "So you want to know about X?"), treat it as confirmation of the original question, NOT as a new question. Do not create a separate response for repeat-backs.
+        6. If the speaker begins answering the question in the transcript, tailor your coaching to reinforce their good points and fill gaps they're missing.
+        """
+
+        let context = configuration.preSessionContext.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !context.isEmpty {
+            systemPrompt += "\n\n## BACKGROUND CONTEXT (provided by user before session):\n\(context)"
         }
+
+        return systemPrompt
     }
 }

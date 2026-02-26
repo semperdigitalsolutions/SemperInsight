@@ -55,6 +55,26 @@ final class ConversationMemoryTests: XCTestCase {
         XCTAssertEqual(messages.first?.content, "New prompt")
     }
 
+    func testUpdateMaxTurnsTrimsImmediately() async {
+        let memory = ConversationMemory(systemPrompt: "System", maxTurns: 10)
+
+        await memory.addTurn(userMessage: "Turn 1", assistantResponse: "Response 1")
+        await memory.addTurn(userMessage: "Turn 2", assistantResponse: "Response 2")
+        await memory.addTurn(userMessage: "Turn 3", assistantResponse: "Response 3")
+
+        // Reduce max turns — should immediately trim to 1
+        await memory.updateMaxTurns(1)
+
+        let count = await memory.turnCount()
+        XCTAssertEqual(count, 1, "updateMaxTurns should immediately trim excess turns")
+
+        let messages = await memory.buildMessages(currentTranscript: "Current")
+        // system + 1 turn (2 messages) + current = 4
+        XCTAssertEqual(messages.count, 4)
+        // The remaining turn should be the most recent (Turn 3)
+        XCTAssertEqual(messages[1].content, "Turn 3")
+    }
+
     func testContextBudgetDropsOldestTurns() async {
         // Set a very tight token budget: 100 tokens ≈ 400 characters
         let memory = ConversationMemory(systemPrompt: "Sys", maxTurns: 10, maxContextTokens: 100)

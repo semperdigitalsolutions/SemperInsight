@@ -9,13 +9,24 @@ actor AudioBufferManager {
     private let maxDuration: TimeInterval
     private let sampleRate: Double = 16000.0
 
+    /// Real-time stream of audio buffers for continuous speech recognition.
+    nonisolated let bufferStream: AsyncStream<AVAudioPCMBuffer>
+    private let bufferContinuation: AsyncStream<AVAudioPCMBuffer>.Continuation
+
     init(maxDuration: TimeInterval = 60.0) {
         self.maxDuration = maxDuration
+
+        var cont: AsyncStream<AVAudioPCMBuffer>.Continuation!
+        self.bufferStream = AsyncStream { continuation in
+            cont = continuation
+        }
+        self.bufferContinuation = cont
     }
 
     func append(_ buffer: AVAudioPCMBuffer) {
         buffers.append((buffer: buffer, timestamp: Date()))
         trimToMaxDuration()
+        bufferContinuation.yield(buffer)
     }
 
     /// Returns the last `duration` seconds of audio as a single merged buffer
@@ -44,6 +55,10 @@ actor AudioBufferManager {
         }
 
         return min(peak, 1.0)
+    }
+
+    func finish() {
+        bufferContinuation.finish()
     }
 
     func clear() {

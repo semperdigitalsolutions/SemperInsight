@@ -174,6 +174,20 @@ final class ResponseParserTests: XCTestCase {
         XCTAssertEqual(result.topic, "General discussion")
     }
 
+    func testParsesCurrentTopicPrefix() {
+        let input = """
+        CURRENT TOPIC: Cloud migration strategies
+        1. Lift-and-shift as a first phase
+        2. Re-architect for cloud-native patterns
+        3. Use managed services where possible
+        """
+
+        let result = ResponseParser.parse(input)
+
+        XCTAssertEqual(result.topic, "Cloud migration strategies")
+        XCTAssertEqual(result.talkingPoints.count, 3)
+    }
+
     func testQuestionLineUsedAsTopicFallback() {
         // When there's a QUESTION: but no TOPIC: line, QUESTION becomes the topic
         let input = """

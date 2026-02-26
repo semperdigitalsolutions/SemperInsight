@@ -1,15 +1,15 @@
 import SwiftUI
 
 struct OverlayContentView: View {
-    let appState: AppState
+    var appState: AppState
 
     @AppStorage("leftDividerPosition") private var leftDividerFraction: Double = 0.25
     @AppStorage("rightDividerPosition") private var rightDividerFraction: Double = 0.65
 
     var body: some View {
         VStack(spacing: 0) {
-            // Header
-            headerBar
+            // Header — isolated view so timer/sessionState changes don't re-render panels
+            OverlayHeaderBar(appState: appState)
 
             // 3-pane content: Questions | AI Insights | My Answers
             GeometryReader { geometry in
@@ -51,15 +51,19 @@ struct OverlayContentView: View {
                 }
             }
 
-            // Status bar
-            statusBar
+            // Status bar — isolated view so audioLevel changes don't re-render panels
+            OverlayStatusBar(appState: appState)
         }
         .background(Color(red: 0.102, green: 0.102, blue: 0.180)) // #1A1A2E
     }
+}
 
-    // MARK: - Components
+// MARK: - Header Bar (isolated to prevent audioLevel/timer from re-rendering panels)
 
-    private var headerBar: some View {
+private struct OverlayHeaderBar: View {
+    var appState: AppState
+
+    var body: some View {
         HStack {
             Image(systemName: appState.sessionState.iconName)
                 .foregroundStyle(appState.sessionState.isActive ? .green : .gray)
@@ -73,18 +77,35 @@ struct OverlayContentView: View {
 
             Spacer()
 
-            if appState.sessionState.isActive {
-                Text(sessionDuration)
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(.white.opacity(0.5))
+            // Timer in its own view so the 1Hz re-render is isolated
+            if let start = appState.sessionStartTime {
+                SessionTimerView(startTime: start)
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .background(Color.white.opacity(0.05))
     }
+}
 
-    private var statusBar: some View {
+// MARK: - Session Timer (isolated to contain 1Hz re-renders)
+
+private struct SessionTimerView: View {
+    let startTime: Date
+
+    var body: some View {
+        Text(startTime, style: .timer)
+            .font(.system(size: 11, design: .monospaced))
+            .foregroundStyle(.white.opacity(0.5))
+    }
+}
+
+// MARK: - Status Bar (isolated to contain audioLevel re-renders)
+
+private struct OverlayStatusBar: View {
+    var appState: AppState
+
+    var body: some View {
         HStack {
             // Audio level meter
             if appState.sessionState.isActive {
@@ -101,14 +122,6 @@ struct OverlayContentView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 6)
         .background(Color.white.opacity(0.03))
-    }
-
-    private var sessionDuration: String {
-        guard let start = appState.sessionStartTime else { return "00:00" }
-        let elapsed = Date().timeIntervalSince(start)
-        let minutes = Int(elapsed) / 60
-        let seconds = Int(elapsed) % 60
-        return String(format: "%02d:%02d", minutes, seconds)
     }
 }
 
@@ -165,7 +178,7 @@ struct DividerHandle: View {
 // MARK: - Questions Panel (Left)
 
 struct QuestionsPanel: View {
-    let appState: AppState
+    var appState: AppState
 
     var body: some View {
         VStack(spacing: 0) {
@@ -300,7 +313,7 @@ struct QuestionCard: View {
 // MARK: - AI Insights Panel (Center)
 
 struct AIInsightsPanel: View {
-    let appState: AppState
+    var appState: AppState
 
     var body: some View {
         VStack(spacing: 0) {
@@ -355,9 +368,9 @@ struct AIInsightsPanel: View {
                 }
                 .onChange(of: appState.streamingText) {
                     if appState.isStreaming {
-                        withAnimation(.easeOut(duration: 0.15)) {
-                            proxy.scrollTo("insights-bottom", anchor: .bottom)
-                        }
+                        // No animation — streaming updates are frequent and animations
+                        // pile up on the MainActor, eventually blocking it.
+                        proxy.scrollTo("insights-bottom", anchor: .bottom)
                     }
                 }
                 .onChange(of: appState.errorMessage) {
@@ -375,7 +388,7 @@ struct AIInsightsPanel: View {
 // MARK: - My Answers Panel (Right)
 
 struct MyAnswersPanel: View {
-    let appState: AppState
+    var appState: AppState
 
     var body: some View {
         VStack(spacing: 0) {
@@ -436,51 +449,10 @@ struct MyAnswersPanel: View {
                     }
                 }
                 .onChange(of: appState.currentTranscript) {
-                    withAnimation(.easeOut(duration: 0.15)) {
-                        proxy.scrollTo("answers-bottom", anchor: .bottom)
-                    }
+                    proxy.scrollTo("answers-bottom", anchor: .bottom)
                 }
             }
         }
-    }
-}
-
-// MARK: - Answer Bubble
-
-struct AnswerBubble: View {
-    let questionText: String?
-    let answerText: String
-    let isActive: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            // Optional question reference
-            if let q = questionText {
-                Text("Re: \(q)")
-                    .font(.system(size: 10))
-                    .foregroundStyle(Color(red: 0.4, green: 0.5, blue: 0.7))
-                    .lineLimit(1)
-            }
-
-            Text(answerText.trimmingCharacters(in: .whitespacesAndNewlines))
-                .font(.system(size: 12))
-                .foregroundStyle(isActive ? .white.opacity(0.8) : .white.opacity(0.6))
-                .textSelection(.enabled)
-        }
-        .padding(8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 6)
-                .fill(Color.white.opacity(0.04))
-        )
-        .overlay(
-            HStack {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(isActive ? Color.green.opacity(0.6) : Color.green.opacity(0.2))
-                    .frame(width: 3)
-                Spacer()
-            }
-        )
     }
 }
 
@@ -597,7 +569,8 @@ struct AIResponseCard: View {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
         isCopied = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2))
             isCopied = false
         }
     }

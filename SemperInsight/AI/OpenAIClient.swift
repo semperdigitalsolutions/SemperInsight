@@ -129,19 +129,6 @@ struct OpenAIClient: AIProvider {
         return true
     }
 
-    private func performRequest(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        do {
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard let httpResponse = response as? HTTPURLResponse else {
-                throw AIProviderError.invalidResponse(details: "Non-HTTP response")
-            }
-            return (data, httpResponse)
-        } catch let error as AIProviderError {
-            throw error
-        } catch {
-            throw AIProviderError.networkError(underlying: error)
-        }
-    }
 }
 
 // MARK: - Request/Response Types

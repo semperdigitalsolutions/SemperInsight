@@ -16,7 +16,9 @@ final class HotkeyManager {
     func start() {
         // Global monitor for when app is not focused
         globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            self?.handleKeyEvent(event)
+            Task { @MainActor [weak self] in
+                self?.handleKeyEvent(event)
+            }
         }
 
         // Local monitor for when app is focused

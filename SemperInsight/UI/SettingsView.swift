@@ -113,17 +113,7 @@ struct GeneralSettingsTab: View {
         saveAPIKey()
         validationStatus = .validating
 
-        let provider: any AIProvider
-        switch config.providerType {
-        case .minimax:
-            provider = MiniMaxClient(apiKey: apiKey)
-        case .openai:
-            provider = OpenAIClient(apiKey: apiKey)
-        case .anthropic:
-            provider = AnthropicClient(apiKey: apiKey)
-        case .gemini:
-            provider = GeminiClient(apiKey: apiKey)
-        }
+        let provider = AIProviderFactory.makeProvider(type: config.providerType, apiKey: apiKey)
 
         do {
             _ = try await provider.validateAPIKey()
@@ -159,15 +149,6 @@ struct AudioSettingsTab: View {
                 }
             }
 
-            Section("Timing") {
-                HStack {
-                    Text("Transcription chunk interval")
-                    Slider(value: $config.transcriptionChunkInterval, in: 2...15, step: 1)
-                    Text("\(Int(config.transcriptionChunkInterval))s")
-                        .frame(width: 30)
-                        .font(.caption)
-                }
-            }
         }
         .formStyle(.grouped)
     }

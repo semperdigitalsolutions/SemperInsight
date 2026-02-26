@@ -59,6 +59,25 @@ protocol AIProvider: Sendable {
     func validateAPIKey() async throws -> Bool
 }
 
+// MARK: - Shared Networking
+
+extension AIProvider {
+    /// Shared HTTP request execution. Wraps URLSession errors in AIProviderError.networkError.
+    func performRequest(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        do {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard let httpResponse = response as? HTTPURLResponse else {
+                throw AIProviderError.invalidResponse(details: "Non-HTTP response")
+            }
+            return (data, httpResponse)
+        } catch let error as AIProviderError {
+            throw error
+        } catch {
+            throw AIProviderError.networkError(underlying: error)
+        }
+    }
+}
+
 // Default streaming implementation: wraps sendMessage into a single-event stream
 extension AIProvider {
     func streamMessage(messages: [ChatMessage]) -> AsyncThrowingStream<AIStreamEvent, Error> {

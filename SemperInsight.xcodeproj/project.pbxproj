@@ -1,0 +1,639 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		018F5D3744053E17A8E9FDF2 /* AIProviderFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E3A21229267B2CC9F4A5AAF /* AIProviderFactory.swift */; };
+		0727B10088A84DF9551DB652 /* Configuration.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC9B288DF20EE4DFC6889B06 /* Configuration.swift */; };
+		16B97F69FC790EDF2DBD1CBB /* SessionExporterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0489DCA4FCEC14910EC1629 /* SessionExporterTests.swift */; };
+		19E967094B91A0BF5C5A50DD /* SemperInsightApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 545285A2D96C7811CD0836D1 /* SemperInsightApp.swift */; };
+		21076765219AB1A9A1DC8C43 /* OpenAIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68D25D78474A2E0785C45F22 /* OpenAIClient.swift */; };
+		31380A963309119EFA380491 /* AudioBufferManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F4BFDFA572B0FAE71427DD6 /* AudioBufferManager.swift */; };
+		3605E622A6F1E938A6A697EF /* TranscriptEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = D07F9DEF728A685FAAEAA89F /* TranscriptEntry.swift */; };
+		4146708C1CF490ACE843CC7D /* GeminiClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B55B82D0E9D3E40A2F6590DB /* GeminiClient.swift */; };
+		4282BFAA67903A9CD74D749C /* ResponseParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2AE96E0F8F285499FBC126F /* ResponseParserTests.swift */; };
+		4A16B74BFE6C463D936A7F59 /* ConversationMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5685DD1BE2522DA99A6C08D /* ConversationMemory.swift */; };
+		4EF535D8C8CEB937EF1D87EB /* QuestionAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = 766B536FB67F77667FF534D3 /* QuestionAnalysis.swift */; };
+		4F0D76C34D1B4AD307A5C25C /* OverlayWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27E51F63204DE637B1B8087F /* OverlayWindow.swift */; };
+		5220C079BC58A0C229B6BC3C /* SSEParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECF46E7EFAAC5FE840A0AD85 /* SSEParser.swift */; };
+		5D517B91E14E663D86730FC4 /* AIProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28CD4208CE407EA906F5545A /* AIProvider.swift */; };
+		609BA95EC5BBBCC1452C23CF /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F1A81BEC74E6E09ECF09D6C /* SettingsView.swift */; };
+		6141E5BC181053E90CE4113F /* OverlayContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4DA19A473D4C24BED331210 /* OverlayContentView.swift */; };
+		68E57D2F9DABDF57CBA0683A /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 367FEE5BE054E98626E89904 /* MenuBarView.swift */; };
+		6BF62F00970574240A092EE8 /* KeychainHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = E07592F8AF2E856CBA6A23D4 /* KeychainHelper.swift */; };
+		70F297A618ADCA44E2D778E6 /* TranscriptionEngineType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DFD4317AA142F94ABC25FE3 /* TranscriptionEngineType.swift */; };
+		7E12D5DCC6DC5DEE644615F7 /* AppleSpeechEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EC222A6C7E1DC2F688C1128 /* AppleSpeechEngine.swift */; };
+		7FDEC1EDC16BCE7437545B21 /* QuestionDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBAF05243C6CCC6934F44467 /* QuestionDetectorTests.swift */; };
+		8309E5FAE43077427DD9E38C /* ConversationMemoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92B47902431DEFAB9447ECC5 /* ConversationMemoryTests.swift */; };
+		8579AAA910469A2A33C1D4AB /* AnthropicClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 914A945F99419C02403AE1A6 /* AnthropicClient.swift */; };
+		8AAAB3F955FA5F33FFD6E0BC /* SSEParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 247C4BA99917FFF8FCDC5920 /* SSEParserTests.swift */; };
+		9060425B08FC462F7DC7983B /* HotkeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E1361158D633B12684953BA /* HotkeyManager.swift */; };
+		9E2270D607EC649C4EB325EC /* AIResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86990AEADC47F91D8BA83416 /* AIResponse.swift */; };
+		9E79042499F7FD976E3C9681 /* QuestionDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA117F02B4ECB15A43C98E15 /* QuestionDetector.swift */; };
+		A524B7935BBF8A006408C14E /* SessionType.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51AEA7E11502E1C2666FCC4B /* SessionType.swift */; };
+		A5FC2DB8F0A8B95E2B440910 /* Logger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59029F8EFB2E74C924DA80FE /* Logger.swift */; };
+		AEAC77F0489B9726DA9E7C5B /* DetectedQuestion.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0D7CA662A72CFFADC2D8B7F /* DetectedQuestion.swift */; };
+		B27C18B18F686FCF60BCE3D4 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 927CD2E1617BACC15793F036 /* AppState.swift */; };
+		B497EDFDF172F069068CED5C /* ResponseParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3E586892E2241902713B8AB /* ResponseParser.swift */; };
+		B908C11A6F5108D2C10AA9D6 /* SessionExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = E13DE546D78A8B23648BA39B /* SessionExporter.swift */; };
+		BAF708FEE0072F1A36ED4E5C /* SessionState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5DAF89E9F8E13D09FC2716 /* SessionState.swift */; };
+		CD782F589453B8396E721370 /* PromptTemplate.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2962163D4E0EDE30BC24991 /* PromptTemplate.swift */; };
+		D2939A019F8347BD71A38FAC /* AudioCaptureManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = F613F25431836DD87783BA1E /* AudioCaptureManager.swift */; };
+		D3DCE1F77CC1F1369A5F1563 /* CMSampleBuffer+PCM.swift in Sources */ = {isa = PBXBuildFile; fileRef = 807D27EE7F59290F605D9D18 /* CMSampleBuffer+PCM.swift */; };
+		D6C0BC5019EBC6A1BA6753A4 /* KeychainHelperTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3BFC94F2D7720A5F8BBC217 /* KeychainHelperTests.swift */; };
+		DC6AC875326B48121E742826 /* TranscriptionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83CB8418652349CB56CA6B90 /* TranscriptionEngine.swift */; };
+		E68FDFDFA97384CFCE6CBD88 /* AIResponseManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47DF424F161EE114EED1BD40 /* AIResponseManager.swift */; };
+		EFFCFCE9BEB4722282FBA47E /* MiniMaxClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 402022303CF0892AF070EB16 /* MiniMaxClient.swift */; };
+		F1ACB34FAEE6E417E429D485 /* PromptLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F5A5F1257893005C0BA9F1E /* PromptLibrary.swift */; };
+		F43653D68CEDC382FFBFFFA4 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2712F99F76B568C684DBF6CA /* OnboardingView.swift */; };
+		F94628A1B8E6F6088929080D /* AIProviderType.swift in Sources */ = {isa = PBXBuildFile; fileRef = D871FAB362F0F8F5789130A6 /* AIProviderType.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		03D25937794AAB21236907BA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 3063F136BA074C505775C975 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3ADCC3829D0EDA7CB3BE62A4;
+			remoteInfo = SemperInsight;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		0F1A81BEC74E6E09ECF09D6C /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		1E3A21229267B2CC9F4A5AAF /* AIProviderFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIProviderFactory.swift; sourceTree = "<group>"; };
+		247C4BA99917FFF8FCDC5920 /* SSEParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSEParserTests.swift; sourceTree = "<group>"; };
+		2712F99F76B568C684DBF6CA /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		27E51F63204DE637B1B8087F /* OverlayWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayWindow.swift; sourceTree = "<group>"; };
+		28CD4208CE407EA906F5545A /* AIProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIProvider.swift; sourceTree = "<group>"; };
+		2F5DAF89E9F8E13D09FC2716 /* SessionState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionState.swift; sourceTree = "<group>"; };
+		367FEE5BE054E98626E89904 /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarView.swift; sourceTree = "<group>"; };
+		3E1361158D633B12684953BA /* HotkeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyManager.swift; sourceTree = "<group>"; };
+		3F4BFDFA572B0FAE71427DD6 /* AudioBufferManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioBufferManager.swift; sourceTree = "<group>"; };
+		402022303CF0892AF070EB16 /* MiniMaxClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MiniMaxClient.swift; sourceTree = "<group>"; };
+		47DF424F161EE114EED1BD40 /* AIResponseManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIResponseManager.swift; sourceTree = "<group>"; };
+		51AEA7E11502E1C2666FCC4B /* SessionType.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionType.swift; sourceTree = "<group>"; };
+		545285A2D96C7811CD0836D1 /* SemperInsightApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SemperInsightApp.swift; sourceTree = "<group>"; };
+		59029F8EFB2E74C924DA80FE /* Logger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logger.swift; sourceTree = "<group>"; };
+		68D25D78474A2E0785C45F22 /* OpenAIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenAIClient.swift; sourceTree = "<group>"; };
+		6DFD4317AA142F94ABC25FE3 /* TranscriptionEngineType.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptionEngineType.swift; sourceTree = "<group>"; };
+		766B536FB67F77667FF534D3 /* QuestionAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestionAnalysis.swift; sourceTree = "<group>"; };
+		7EC222A6C7E1DC2F688C1128 /* AppleSpeechEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSpeechEngine.swift; sourceTree = "<group>"; };
+		7F5A5F1257893005C0BA9F1E /* PromptLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptLibrary.swift; sourceTree = "<group>"; };
+		807D27EE7F59290F605D9D18 /* CMSampleBuffer+PCM.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CMSampleBuffer+PCM.swift"; sourceTree = "<group>"; };
+		83CB8418652349CB56CA6B90 /* TranscriptionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptionEngine.swift; sourceTree = "<group>"; };
+		86990AEADC47F91D8BA83416 /* AIResponse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIResponse.swift; sourceTree = "<group>"; };
+		914A945F99419C02403AE1A6 /* AnthropicClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnthropicClient.swift; sourceTree = "<group>"; };
+		927CD2E1617BACC15793F036 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
+		92B47902431DEFAB9447ECC5 /* ConversationMemoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationMemoryTests.swift; sourceTree = "<group>"; };
+		94884BF708F19917390F9799 /* SemperInsight.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SemperInsight.entitlements; sourceTree = "<group>"; };
+		A0D7CA662A72CFFADC2D8B7F /* DetectedQuestion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetectedQuestion.swift; sourceTree = "<group>"; };
+		A5685DD1BE2522DA99A6C08D /* ConversationMemory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConversationMemory.swift; sourceTree = "<group>"; };
+		AA117F02B4ECB15A43C98E15 /* QuestionDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestionDetector.swift; sourceTree = "<group>"; };
+		AE2A92F63F989B8AA2F18108 /* SemperInsightTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SemperInsightTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B3D415AA2BAEA5E75C9B38F1 /* SemperInsight.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SemperInsight.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B55B82D0E9D3E40A2F6590DB /* GeminiClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeminiClient.swift; sourceTree = "<group>"; };
+		C2AE96E0F8F285499FBC126F /* ResponseParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResponseParserTests.swift; sourceTree = "<group>"; };
+		C3BFC94F2D7720A5F8BBC217 /* KeychainHelperTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainHelperTests.swift; sourceTree = "<group>"; };
+		C3E586892E2241902713B8AB /* ResponseParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResponseParser.swift; sourceTree = "<group>"; };
+		CC9B288DF20EE4DFC6889B06 /* Configuration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Configuration.swift; sourceTree = "<group>"; };
+		D07F9DEF728A685FAAEAA89F /* TranscriptEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptEntry.swift; sourceTree = "<group>"; };
+		D871FAB362F0F8F5789130A6 /* AIProviderType.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIProviderType.swift; sourceTree = "<group>"; };
+		E0489DCA4FCEC14910EC1629 /* SessionExporterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionExporterTests.swift; sourceTree = "<group>"; };
+		E07592F8AF2E856CBA6A23D4 /* KeychainHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeychainHelper.swift; sourceTree = "<group>"; };
+		E13DE546D78A8B23648BA39B /* SessionExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionExporter.swift; sourceTree = "<group>"; };
+		EBAF05243C6CCC6934F44467 /* QuestionDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestionDetectorTests.swift; sourceTree = "<group>"; };
+		ECF46E7EFAAC5FE840A0AD85 /* SSEParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSEParser.swift; sourceTree = "<group>"; };
+		F2962163D4E0EDE30BC24991 /* PromptTemplate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptTemplate.swift; sourceTree = "<group>"; };
+		F4DA19A473D4C24BED331210 /* OverlayContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverlayContentView.swift; sourceTree = "<group>"; };
+		F613F25431836DD87783BA1E /* AudioCaptureManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioCaptureManager.swift; sourceTree = "<group>"; };
+		F70F978073FEDA03D42BC500 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0DB69E61EAA6B3C5BBF70052 /* SemperInsightTests */ = {
+			isa = PBXGroup;
+			children = (
+				92B47902431DEFAB9447ECC5 /* ConversationMemoryTests.swift */,
+				C3BFC94F2D7720A5F8BBC217 /* KeychainHelperTests.swift */,
+				EBAF05243C6CCC6934F44467 /* QuestionDetectorTests.swift */,
+				C2AE96E0F8F285499FBC126F /* ResponseParserTests.swift */,
+				E0489DCA4FCEC14910EC1629 /* SessionExporterTests.swift */,
+				247C4BA99917FFF8FCDC5920 /* SSEParserTests.swift */,
+			);
+			path = SemperInsightTests;
+			sourceTree = "<group>";
+		};
+		178D26DB5B5B1A6239314C96 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B3D415AA2BAEA5E75C9B38F1 /* SemperInsight.app */,
+				AE2A92F63F989B8AA2F18108 /* SemperInsightTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		1A124F44E8C40444B312C47C /* Audio */ = {
+			isa = PBXGroup;
+			children = (
+				3F4BFDFA572B0FAE71427DD6 /* AudioBufferManager.swift */,
+				F613F25431836DD87783BA1E /* AudioCaptureManager.swift */,
+				807D27EE7F59290F605D9D18 /* CMSampleBuffer+PCM.swift */,
+			);
+			path = Audio;
+			sourceTree = "<group>";
+		};
+		21BDB4EC18AE29A27552ABAE /* Transcription */ = {
+			isa = PBXGroup;
+			children = (
+				7EC222A6C7E1DC2F688C1128 /* AppleSpeechEngine.swift */,
+				83CB8418652349CB56CA6B90 /* TranscriptionEngine.swift */,
+			);
+			path = Transcription;
+			sourceTree = "<group>";
+		};
+		23B8EE87FC8D366261ABCDAD /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				D871FAB362F0F8F5789130A6 /* AIProviderType.swift */,
+				86990AEADC47F91D8BA83416 /* AIResponse.swift */,
+				A0D7CA662A72CFFADC2D8B7F /* DetectedQuestion.swift */,
+				F2962163D4E0EDE30BC24991 /* PromptTemplate.swift */,
+				766B536FB67F77667FF534D3 /* QuestionAnalysis.swift */,
+				2F5DAF89E9F8E13D09FC2716 /* SessionState.swift */,
+				51AEA7E11502E1C2666FCC4B /* SessionType.swift */,
+				D07F9DEF728A685FAAEAA89F /* TranscriptEntry.swift */,
+				6DFD4317AA142F94ABC25FE3 /* TranscriptionEngineType.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		2783F5F6A7BC4645E7694688 /* SemperInsight */ = {
+			isa = PBXGroup;
+			children = (
+				87E3D35BF043B1B65D343BAD /* AI */,
+				FD54484B1B4C0C5A8DFFDBD2 /* App */,
+				1A124F44E8C40444B312C47C /* Audio */,
+				23B8EE87FC8D366261ABCDAD /* Models */,
+				625F10FEEA190734A5DFE3DB /* Resources */,
+				21BDB4EC18AE29A27552ABAE /* Transcription */,
+				8FCAAA3CDBAB6A3D9F3D8A9F /* UI */,
+				CD5EAF1758E6553E9F4FD0A2 /* Utilities */,
+			);
+			path = SemperInsight;
+			sourceTree = "<group>";
+		};
+		625F10FEEA190734A5DFE3DB /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				F70F978073FEDA03D42BC500 /* Info.plist */,
+				94884BF708F19917390F9799 /* SemperInsight.entitlements */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		87E3D35BF043B1B65D343BAD /* AI */ = {
+			isa = PBXGroup;
+			children = (
+				28CD4208CE407EA906F5545A /* AIProvider.swift */,
+				1E3A21229267B2CC9F4A5AAF /* AIProviderFactory.swift */,
+				47DF424F161EE114EED1BD40 /* AIResponseManager.swift */,
+				914A945F99419C02403AE1A6 /* AnthropicClient.swift */,
+				A5685DD1BE2522DA99A6C08D /* ConversationMemory.swift */,
+				B55B82D0E9D3E40A2F6590DB /* GeminiClient.swift */,
+				402022303CF0892AF070EB16 /* MiniMaxClient.swift */,
+				68D25D78474A2E0785C45F22 /* OpenAIClient.swift */,
+				7F5A5F1257893005C0BA9F1E /* PromptLibrary.swift */,
+				AA117F02B4ECB15A43C98E15 /* QuestionDetector.swift */,
+				C3E586892E2241902713B8AB /* ResponseParser.swift */,
+				ECF46E7EFAAC5FE840A0AD85 /* SSEParser.swift */,
+			);
+			path = AI;
+			sourceTree = "<group>";
+		};
+		8FCAAA3CDBAB6A3D9F3D8A9F /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				367FEE5BE054E98626E89904 /* MenuBarView.swift */,
+				2712F99F76B568C684DBF6CA /* OnboardingView.swift */,
+				F4DA19A473D4C24BED331210 /* OverlayContentView.swift */,
+				27E51F63204DE637B1B8087F /* OverlayWindow.swift */,
+				0F1A81BEC74E6E09ECF09D6C /* SettingsView.swift */,
+			);
+			path = UI;
+			sourceTree = "<group>";
+		};
+		97BF8606CA18A1EF2E0F7418 = {
+			isa = PBXGroup;
+			children = (
+				2783F5F6A7BC4645E7694688 /* SemperInsight */,
+				0DB69E61EAA6B3C5BBF70052 /* SemperInsightTests */,
+				178D26DB5B5B1A6239314C96 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		CD5EAF1758E6553E9F4FD0A2 /* Utilities */ = {
+			isa = PBXGroup;
+			children = (
+				CC9B288DF20EE4DFC6889B06 /* Configuration.swift */,
+				3E1361158D633B12684953BA /* HotkeyManager.swift */,
+				E07592F8AF2E856CBA6A23D4 /* KeychainHelper.swift */,
+				59029F8EFB2E74C924DA80FE /* Logger.swift */,
+				E13DE546D78A8B23648BA39B /* SessionExporter.swift */,
+			);
+			path = Utilities;
+			sourceTree = "<group>";
+		};
+		FD54484B1B4C0C5A8DFFDBD2 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				927CD2E1617BACC15793F036 /* AppState.swift */,
+				545285A2D96C7811CD0836D1 /* SemperInsightApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		3ADCC3829D0EDA7CB3BE62A4 /* SemperInsight */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C272A5E75EECAAE1966FCD63 /* Build configuration list for PBXNativeTarget "SemperInsight" */;
+			buildPhases = (
+				D29C1966921D271EA764A643 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SemperInsight;
+			packageProductDependencies = (
+			);
+			productName = SemperInsight;
+			productReference = B3D415AA2BAEA5E75C9B38F1 /* SemperInsight.app */;
+			productType = "com.apple.product-type.application";
+		};
+		FF01A83E0E24E49364914289 /* SemperInsightTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 30A2009828BC6FD9A36DBBA8 /* Build configuration list for PBXNativeTarget "SemperInsightTests" */;
+			buildPhases = (
+				86A61AF5D9B11DA29570F8FF /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A572E2BAC1C63BBEC914AA29 /* PBXTargetDependency */,
+			);
+			name = SemperInsightTests;
+			packageProductDependencies = (
+			);
+			productName = SemperInsightTests;
+			productReference = AE2A92F63F989B8AA2F18108 /* SemperInsightTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		3063F136BA074C505775C975 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					3ADCC3829D0EDA7CB3BE62A4 = {
+						DevelopmentTeam = PK4W3Y6YZR;
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 92BC959BB1323C0C24FFF413 /* Build configuration list for PBXProject "SemperInsight" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 97BF8606CA18A1EF2E0F7418;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				3ADCC3829D0EDA7CB3BE62A4 /* SemperInsight */,
+				FF01A83E0E24E49364914289 /* SemperInsightTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		86A61AF5D9B11DA29570F8FF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8309E5FAE43077427DD9E38C /* ConversationMemoryTests.swift in Sources */,
+				D6C0BC5019EBC6A1BA6753A4 /* KeychainHelperTests.swift in Sources */,
+				7FDEC1EDC16BCE7437545B21 /* QuestionDetectorTests.swift in Sources */,
+				4282BFAA67903A9CD74D749C /* ResponseParserTests.swift in Sources */,
+				8AAAB3F955FA5F33FFD6E0BC /* SSEParserTests.swift in Sources */,
+				16B97F69FC790EDF2DBD1CBB /* SessionExporterTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D29C1966921D271EA764A643 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5D517B91E14E663D86730FC4 /* AIProvider.swift in Sources */,
+				018F5D3744053E17A8E9FDF2 /* AIProviderFactory.swift in Sources */,
+				F94628A1B8E6F6088929080D /* AIProviderType.swift in Sources */,
+				9E2270D607EC649C4EB325EC /* AIResponse.swift in Sources */,
+				E68FDFDFA97384CFCE6CBD88 /* AIResponseManager.swift in Sources */,
+				8579AAA910469A2A33C1D4AB /* AnthropicClient.swift in Sources */,
+				B27C18B18F686FCF60BCE3D4 /* AppState.swift in Sources */,
+				7E12D5DCC6DC5DEE644615F7 /* AppleSpeechEngine.swift in Sources */,
+				31380A963309119EFA380491 /* AudioBufferManager.swift in Sources */,
+				D2939A019F8347BD71A38FAC /* AudioCaptureManager.swift in Sources */,
+				D3DCE1F77CC1F1369A5F1563 /* CMSampleBuffer+PCM.swift in Sources */,
+				0727B10088A84DF9551DB652 /* Configuration.swift in Sources */,
+				4A16B74BFE6C463D936A7F59 /* ConversationMemory.swift in Sources */,
+				AEAC77F0489B9726DA9E7C5B /* DetectedQuestion.swift in Sources */,
+				4146708C1CF490ACE843CC7D /* GeminiClient.swift in Sources */,
+				9060425B08FC462F7DC7983B /* HotkeyManager.swift in Sources */,
+				6BF62F00970574240A092EE8 /* KeychainHelper.swift in Sources */,
+				A5FC2DB8F0A8B95E2B440910 /* Logger.swift in Sources */,
+				68E57D2F9DABDF57CBA0683A /* MenuBarView.swift in Sources */,
+				EFFCFCE9BEB4722282FBA47E /* MiniMaxClient.swift in Sources */,
+				F43653D68CEDC382FFBFFFA4 /* OnboardingView.swift in Sources */,
+				21076765219AB1A9A1DC8C43 /* OpenAIClient.swift in Sources */,
+				6141E5BC181053E90CE4113F /* OverlayContentView.swift in Sources */,
+				4F0D76C34D1B4AD307A5C25C /* OverlayWindow.swift in Sources */,
+				F1ACB34FAEE6E417E429D485 /* PromptLibrary.swift in Sources */,
+				CD782F589453B8396E721370 /* PromptTemplate.swift in Sources */,
+				4EF535D8C8CEB937EF1D87EB /* QuestionAnalysis.swift in Sources */,
+				9E79042499F7FD976E3C9681 /* QuestionDetector.swift in Sources */,
+				B497EDFDF172F069068CED5C /* ResponseParser.swift in Sources */,
+				5220C079BC58A0C229B6BC3C /* SSEParser.swift in Sources */,
+				19E967094B91A0BF5C5A50DD /* SemperInsightApp.swift in Sources */,
+				B908C11A6F5108D2C10AA9D6 /* SessionExporter.swift in Sources */,
+				BAF708FEE0072F1A36ED4E5C /* SessionState.swift in Sources */,
+				A524B7935BBF8A006408C14E /* SessionType.swift in Sources */,
+				609BA95EC5BBBCC1452C23CF /* SettingsView.swift in Sources */,
+				3605E622A6F1E938A6A697EF /* TranscriptEntry.swift in Sources */,
+				DC6AC875326B48121E742826 /* TranscriptionEngine.swift in Sources */,
+				70F297A618ADCA44E2D778E6 /* TranscriptionEngineType.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A572E2BAC1C63BBEC914AA29 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3ADCC3829D0EDA7CB3BE62A4 /* SemperInsight */;
+			targetProxy = 03D25937794AAB21236907BA /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		20091680FC1B65EBCA9D4D68 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = SemperInsight/Resources/SemperInsight.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = PK4W3Y6YZR;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SemperInsight/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.semperdigitalsolutions.SemperInsight;
+				PRODUCT_NAME = SemperInsight;
+				SDKROOT = macosx;
+				SWIFT_STRICT_CONCURRENCY = complete;
+			};
+			name = Debug;
+		};
+		3F334DFEBA51F897C30DB79A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.semperdigitalsolutions.SemperInsightTests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SemperInsight.app/Contents/MacOS/SemperInsight";
+			};
+			name = Debug;
+		};
+		4641D9E4AAC29CA600146AD8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		DC8B8B69716425EF88C030F1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = SemperInsight/Resources/SemperInsight.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = PK4W3Y6YZR;
+				ENABLE_HARDENED_RUNTIME = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SemperInsight/Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.semperdigitalsolutions.SemperInsight;
+				PRODUCT_NAME = SemperInsight;
+				SDKROOT = macosx;
+				SWIFT_STRICT_CONCURRENCY = complete;
+			};
+			name = Release;
+		};
+		E1F338593732B3EA2CA36FE3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.semperdigitalsolutions.SemperInsightTests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SemperInsight.app/Contents/MacOS/SemperInsight";
+			};
+			name = Release;
+		};
+		E425972730FFA178581C4706 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		30A2009828BC6FD9A36DBBA8 /* Build configuration list for PBXNativeTarget "SemperInsightTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3F334DFEBA51F897C30DB79A /* Debug */,
+				E1F338593732B3EA2CA36FE3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		92BC959BB1323C0C24FFF413 /* Build configuration list for PBXProject "SemperInsight" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E425972730FFA178581C4706 /* Debug */,
+				4641D9E4AAC29CA600146AD8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		C272A5E75EECAAE1966FCD63 /* Build configuration list for PBXNativeTarget "SemperInsight" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				20091680FC1B65EBCA9D4D68 /* Debug */,
+				DC8B8B69716425EF88C030F1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 3063F136BA074C505775C975 /* Project object */;
+}
